@@ -1,4 +1,16 @@
-export type WarMapTab = 'annual' | 'monthly' | 'objectives' | 'review' | 'rice';
+export type WarMapTab = 'annual' | 'monthly' | 'objectives' | 'review' | 'goals' | 'rice';
+
+export type LifeGoalDomain =
+  | 'health'
+  | 'spirituality'
+  | 'education'
+  | 'relationships_personal'
+  | 'relationships_business'
+  | 'business';
+
+export type GoalTimeframe = '1m' | '1q' | '6m' | '1y' | '2y' | '5y';
+
+export type LifeGoalsMap = Record<LifeGoalDomain, Record<GoalTimeframe, ObjectiveItem[]>>;
 
 export type QuarterKey = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
@@ -77,6 +89,7 @@ export interface WarMapState {
   version: 1;
   legend: LegendCategory[];
   years: Record<number, WarMapYearData>;
+  lifeGoals?: Partial<Record<LifeGoalDomain, Partial<Record<GoalTimeframe, ObjectiveItem[]>>>>;
 }
 
 /**

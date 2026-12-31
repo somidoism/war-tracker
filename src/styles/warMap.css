@@ -2670,28 +2670,333 @@
   animation: wm-popover-in 0.2s var(--ease-apple) both;
 }
 
-/* Portrait / Vertical stacking for Review */
-.app-shell[data-layout='vertical'] .wm-review-shell {
+/* ---------- Life Goals Two-Pane Matrix (6 Domains × 6 Horizons) ---------- */
+.wm-goals-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.wm-goals-rail {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 18px;
+  gap: 16px;
+  border-right: 1px solid var(--glass-hairline);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wm-goals-rail-head {
+  padding: 0 4px;
+}
+
+.wm-domain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wm-domain-card {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background: var(--tray-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple), transform 0.15s var(--ease-apple);
+}
+
+.wm-domain-card:hover {
+  background: var(--row-bg-hover);
+  transform: translateX(2px);
+}
+
+.wm-domain-card.is-selected {
+  background: var(--row-bg-hover);
+  border-color: var(--text-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.wm-domain-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wm-domain-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wm-domain-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wm-domain-name {
+  font-size: 0.79rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wm-domain-desc {
+  font-size: 0.67rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wm-domain-count {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.wm-domain-bar {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--glass-hairline);
+  overflow: hidden;
+}
+
+.wm-domain-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s var(--ease-apple);
+}
+
+/* Right Canvas */
+.wm-goals-canvas {
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(20px, 2.5vh, 28px) clamp(22px, 2.6vw, 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wm-goals-canvas-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: wm-sheet-enter 0.28s var(--ease-apple) both;
+}
+
+.wm-goals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--glass-hairline);
+  flex-wrap: wrap;
+}
+
+.wm-goals-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wm-goals-title-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wm-goals-heading {
+  margin: 0;
+  font-size: clamp(1.16rem, 1.55vw, 1.38rem);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: var(--text-primary);
+}
+
+.wm-goals-sub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.wm-horizon-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--tray-bg);
+  border: 1px solid var(--tray-border);
+}
+
+.wm-horizon-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.69rem;
+  font-weight: 650;
+  transition: background 0.16s var(--ease-apple), color 0.16s var(--ease-apple);
+}
+
+.wm-horizon-pill:hover {
+  color: var(--text-primary);
+}
+
+.wm-horizon-pill.is-active {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+}
+
+.wm-horizon-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.wm-horizons-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.wm-horizons-grid.is-single {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  max-width: 740px;
+}
+
+.wm-horizon-card {
+  display: flex;
+  flex-direction: column;
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--tray-bg);
+  border: 1px solid transparent;
+  gap: 10px;
+  min-height: 0;
+  transition: background 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple);
+}
+
+.wm-horizon-card:focus-within {
+  background: var(--row-bg-hover);
+  border-color: var(--glass-pill-border);
+}
+
+.wm-horizon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wm-horizon-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.wm-horizon-count {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.wm-horizon-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+}
+
+.wm-horizon-empty {
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+  padding: 6px 2px;
+}
+
+/* Portrait / Vertical stacking for Review & Goals */
+.app-shell[data-layout='vertical'] .wm-review-shell,
+.app-shell[data-layout='vertical'] .wm-goals-shell {
   grid-template-columns: 1fr;
   overflow-y: auto;
 }
 
-.app-shell[data-layout='vertical'] .wm-review-rail {
+.app-shell[data-layout='vertical'] .wm-review-rail,
+.app-shell[data-layout='vertical'] .wm-goals-rail {
   border-right: none;
   border-bottom: 1px solid var(--glass-hairline);
-  max-height: 240px;
+  max-height: 250px;
+}
+
+.app-shell[data-layout='vertical'] .wm-horizons-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto;
 }
 
 @media (orientation: portrait) and (min-width: 681px) {
-  .app-shell[data-layout='auto'] .wm-review-shell {
+  .app-shell[data-layout='auto'] .wm-review-shell,
+  .app-shell[data-layout='auto'] .wm-goals-shell {
     grid-template-columns: 1fr;
     overflow-y: auto;
   }
 
-  .app-shell[data-layout='auto'] .wm-review-rail {
+  .app-shell[data-layout='auto'] .wm-review-rail,
+  .app-shell[data-layout='auto'] .wm-goals-rail {
     border-right: none;
     border-bottom: 1px solid var(--glass-hairline);
-    max-height: 240px;
+    max-height: 250px;
+  }
+
+  .app-shell[data-layout='auto'] .wm-horizons-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+}
+
+@media (max-width: 1220px) {
+  .wm-horizons-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
   }
 }
 

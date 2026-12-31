@@ -6,6 +6,8 @@ import {
   createWarMapMockState,
 } from '../data/warMapMock';
 import type {
+  GoalTimeframe,
+  LifeGoalDomain,
   MonthKey,
   MonthlyActionItem,
   QuarterKey,
@@ -44,6 +46,7 @@ function loadInitialState(): WarMapState {
         ? parsed.legend
         : DEFAULT_LEGEND.map((c) => ({ ...c })),
       years: parsed.years,
+      lifeGoals: parsed.lifeGoals,
     };
   } catch {
     return createWarMapMockState();
@@ -840,6 +843,102 @@ export function useWarMapStore() {
     });
   }, []);
 
+  // ---------- Life Goals (6 Domains × 6 Time Horizons) ----------
+  const addLifeGoal = useCallback(
+    (domain: LifeGoalDomain, timeframe: GoalTimeframe, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      setState((prev) => {
+        const lifeGoals = prev.lifeGoals ?? {};
+        const domainMap = lifeGoals[domain] ?? {};
+        const existing = domainMap[timeframe] ?? [];
+        return {
+          ...prev,
+          lifeGoals: {
+            ...lifeGoals,
+            [domain]: {
+              ...domainMap,
+              [timeframe]: [
+                ...existing,
+                { id: createId('lg'), text: trimmed, completed: false },
+              ],
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const toggleLifeGoal = useCallback(
+    (domain: LifeGoalDomain, timeframe: GoalTimeframe, goalId: string) => {
+      setState((prev) => {
+        const lifeGoals = prev.lifeGoals ?? {};
+        const domainMap = lifeGoals[domain] ?? {};
+        const existing = domainMap[timeframe] ?? [];
+        return {
+          ...prev,
+          lifeGoals: {
+            ...lifeGoals,
+            [domain]: {
+              ...domainMap,
+              [timeframe]: existing.map((g) =>
+                g.id === goalId ? { ...g, completed: !g.completed } : g
+              ),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const updateLifeGoal = useCallback(
+    (domain: LifeGoalDomain, timeframe: GoalTimeframe, goalId: string, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      setState((prev) => {
+        const lifeGoals = prev.lifeGoals ?? {};
+        const domainMap = lifeGoals[domain] ?? {};
+        const existing = domainMap[timeframe] ?? [];
+        return {
+          ...prev,
+          lifeGoals: {
+            ...lifeGoals,
+            [domain]: {
+              ...domainMap,
+              [timeframe]: existing.map((g) =>
+                g.id === goalId ? { ...g, text: trimmed } : g
+              ),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const deleteLifeGoal = useCallback(
+    (domain: LifeGoalDomain, timeframe: GoalTimeframe, goalId: string) => {
+      setState((prev) => {
+        const lifeGoals = prev.lifeGoals ?? {};
+        const domainMap = lifeGoals[domain] ?? {};
+        const existing = domainMap[timeframe] ?? [];
+        return {
+          ...prev,
+          lifeGoals: {
+            ...lifeGoals,
+            [domain]: {
+              ...domainMap,
+              [timeframe]: existing.filter((g) => g.id !== goalId),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
   const replaceWarMapState = useCallback((incoming: unknown): boolean => {
     if (!incoming || typeof incoming !== 'object') return false;
     const parsed = incoming as Partial<WarMapState>;
@@ -851,6 +950,7 @@ export function useWarMapStore() {
           ? parsed.legend
           : DEFAULT_LEGEND.map((c) => ({ ...c })),
       years: parsed.years,
+      lifeGoals: parsed.lifeGoals,
     });
     return true;
   }, []);
@@ -895,6 +995,10 @@ export function useWarMapStore() {
     updateWeeklyReview,
     logWeeklyReview,
     deleteWeeklyReview,
+    addLifeGoal,
+    toggleLifeGoal,
+    updateLifeGoal,
+    deleteLifeGoal,
     replaceWarMapState,
     resetWarMapMockData,
   };

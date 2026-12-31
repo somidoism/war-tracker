@@ -23,6 +23,7 @@ import {
 import { SegmentedControl } from '../SegmentedControl';
 import type { SegmentedOption } from '../SegmentedControl';
 import { AnnualWarMapView } from './AnnualWarMapView';
+import { LifeGoalsView } from './LifeGoalsView';
 import { MonthlyWarMapView } from './MonthlyWarMapView';
 import { ObjectivesView } from './ObjectivesView';
 import { RicePrioritizationView } from './RicePrioritizationView';
@@ -33,6 +34,7 @@ const WAR_MAP_TABS: readonly SegmentedOption<WarMapTab>[] = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'objectives', label: 'Objectives' },
   { value: 'review', label: 'Review' },
+  { value: 'goals', label: 'Goals' },
   { value: 'rice', label: 'RICE' },
 ];
 
@@ -482,6 +484,16 @@ export function WarMapModule({
               onDeleteReview={(targetYear, weekStartKey) =>
                 store.deleteWeeklyReview(targetYear, weekStartKey)
               }
+            />
+          )}
+
+          {activeTab === 'goals' && (
+            <LifeGoalsView
+              lifeGoals={store.state.lifeGoals ?? {}}
+              onAddGoal={store.addLifeGoal}
+              onToggleGoal={store.toggleLifeGoal}
+              onUpdateGoal={store.updateLifeGoal}
+              onDeleteGoal={store.deleteLifeGoal}
             />
           )}
 
