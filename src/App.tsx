@@ -45,6 +45,8 @@ export function App() {
     toggleTask,
     completeTask,
     updateTaskText,
+    togglePinTask,
+    setDailyNote,
     deleteTask,
     moveTaskById,
     syncTodoistInboxTasks,
@@ -551,6 +553,45 @@ export function App() {
     setSettingsOpen(true);
   }, []);
 
+  const handleExportFullBackup = useCallback(() => {
+    const trackerSnapshot = JSON.parse(exportData());
+    return JSON.stringify(
+      {
+        bundleVersion: 1,
+        exportedAt: new Date().toISOString(),
+        tracker: trackerSnapshot,
+        warMap: warMapStore.state,
+      },
+      null,
+      2
+    );
+  }, [exportData, warMapStore.state]);
+
+  const handleImportFullBackup = useCallback(
+    (rawJson: string): { ok: boolean; error?: string } => {
+      try {
+        const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+        if (!parsed || typeof parsed !== 'object') {
+          return { ok: false, error: 'Backup file does not contain a valid JSON object.' };
+        }
+        // New unified bundle format: { bundleVersion: 1, tracker, warMap }
+        if (parsed.tracker && typeof parsed.tracker === 'object') {
+          const trackerRes = importData(JSON.stringify(parsed.tracker));
+          if (!trackerRes.ok) return trackerRes;
+          if (parsed.warMap) {
+            warMapStore.replaceWarMapState(parsed.warMap);
+          }
+          return { ok: true };
+        }
+        // Backward compatibility: legacy Tracker-only backup
+        return importData(rawJson);
+      } catch {
+        return { ok: false, error: 'Could not parse JSON backup file.' };
+      }
+    },
+    [importData, warMapStore]
+  );
+
   const handleDisconnectTodoist = useCallback(() => {
     updateTodoistConfig({ token: '', inboxProjectId: '', lastSyncedAt: undefined });
     setTodoistError(null);
@@ -783,6 +824,7 @@ export function App() {
             onSelectYear={setSelectedYear}
             tasksByDate={state.tasksByDate}
             focusMinutesByDate={state.focusMinutesByDate}
+            dailyNotesByDate={state.dailyNotesByDate}
             todayKey={todayKey}
             selectedDateKey={selectedDateKey}
             onSelectDate={handleSelectDate}
@@ -793,6 +835,7 @@ export function App() {
               selectedDateKey={selectedDateKey}
               todayKey={todayKey}
               tasks={selectedTasks}
+              dailyNote={state.dailyNotesByDate[selectedDateKey] ?? ''}
               routines={state.routines}
               yesterdayUnfinishedCount={yesterdayUnfinishedCount}
               activeTaskId={activeTaskId}
@@ -805,6 +848,8 @@ export function App() {
               onAddTask={handleAddTask}
               onToggleTask={handleToggleTask}
               onUpdateTaskText={handleUpdateTaskText}
+              onTogglePinTask={(taskId) => togglePinTask(selectedDateKey, taskId)}
+              onChangeDailyNote={(note) => setDailyNote(selectedDateKey, note)}
               onDeleteTask={handleDeleteTask}
               onToggleRoutine={toggleRoutine}
               onLoadRoutines={() => loadRoutinesForDate(selectedDateKey)}
@@ -833,6 +878,7 @@ export function App() {
           <WarMapModule
             store={warMapStore}
             trackerTasksByDate={state.tasksByDate}
+            focusMinutesByDate={state.focusMinutesByDate}
             onAddMonthlyAction={handleWarMapAddAction}
             onToggleMonthlyAction={handleWarMapToggleAction}
             onUpdateMonthlyAction={handleWarMapUpdateAction}
@@ -853,8 +899,8 @@ export function App() {
         onUpdateTodoist={updateTodoistConfig}
         onConnectAndSyncTodoist={(token) => runTodoistSync(token, true)}
         onDisconnectTodoist={handleDisconnectTodoist}
-        onExportData={exportData}
-        onImportData={importData}
+        onExportData={handleExportFullBackup}
+        onImportData={handleImportFullBackup}
         onResetAllData={resetAllData}
       />
     </>

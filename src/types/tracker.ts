@@ -5,6 +5,7 @@ export interface Task {
   createdAt: number;
   completedAt?: number;
   pomodoros: number;
+  pinned?: boolean;
   todoistId?: string;
   warMapActionId?: string;
   source?: 'local' | 'todoist' | 'warmap';
@@ -40,6 +41,7 @@ export interface TrackerState {
   userName: string;
   tasksByDate: Record<string, Task[]>;
   focusMinutesByDate: Record<string, number>;
+  dailyNotesByDate: Record<string, string>;
   routines: string[];
   lastAutoLoadedDate?: string;
   settings: PomodoroSettings;

@@ -12,6 +12,7 @@ import type {
   RiceProject,
   WarMapState,
   WarMapYearData,
+  WeeklyReview,
 } from '../types/warMap';
 import {
   calculateRiceScore,
@@ -749,6 +750,59 @@ export function useWarMapStore() {
     };
   }, [state.years]);
 
+  const updateWeeklyReview = useCallback(
+    (
+      year: number,
+      weekStartKey: string,
+      patch: Partial<Pick<WeeklyReview, 'movedNeedle' | 'wastedTime' | 'topPriorities'>>
+    ) => {
+      setState((prev) => {
+        const yd = ensureYear(prev, year);
+        const existingMap = yd.weeklyReviews ?? {};
+        const current: WeeklyReview = existingMap[weekStartKey] ?? {
+          weekStartKey,
+          movedNeedle: '',
+          wastedTime: '',
+          topPriorities: '',
+          updatedAt: Date.now(),
+        };
+        return {
+          ...prev,
+          years: {
+            ...prev.years,
+            [year]: {
+              ...yd,
+              weeklyReviews: {
+                ...existingMap,
+                [weekStartKey]: {
+                  ...current,
+                  ...patch,
+                  updatedAt: Date.now(),
+                },
+              },
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const replaceWarMapState = useCallback((incoming: unknown): boolean => {
+    if (!incoming || typeof incoming !== 'object') return false;
+    const parsed = incoming as Partial<WarMapState>;
+    if (!parsed.years || typeof parsed.years !== 'object') return false;
+    setState({
+      version: 1,
+      legend:
+        Array.isArray(parsed.legend) && parsed.legend.length > 0
+          ? parsed.legend
+          : DEFAULT_LEGEND.map((c) => ({ ...c })),
+      years: parsed.years,
+    });
+    return true;
+  }, []);
+
   const resetWarMapMockData = useCallback(() => {
     setState(createWarMapMockState());
   }, []);
@@ -786,6 +840,8 @@ export function useWarMapStore() {
     sortRiceByScore,
     moveRiceProject,
     assignRiceProjectToMap,
+    updateWeeklyReview,
+    replaceWarMapState,
     resetWarMapMockData,
   };
 }

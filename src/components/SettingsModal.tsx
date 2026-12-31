@@ -120,10 +120,10 @@ export function SettingsModal({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `war-tracker-backup-${getActiveTodayKey()}.json`;
+    link.download = `war-tracker-full-backup-${getActiveTodayKey()}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    setStatus({ text: 'Backup exported (API token excluded for safety).' });
+    setStatus({ text: 'Full Tracker + War Map backup exported (API token excluded).' });
   };
 
   const handleImportChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -381,7 +381,7 @@ export function SettingsModal({
 
         {/* Backup & Reset */}
         <div className="modal-section">
-          <span className="modal-section-label">Data &amp; Backup (2027–2028 Local)</span>
+          <span className="modal-section-label">Data &amp; Backup (Tracker + War Map)</span>
           <div className="modal-btn-row">
             <button type="button" className="modal-action-btn" onClick={handleExport}>
               <Download size={14} />

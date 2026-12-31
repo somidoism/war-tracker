@@ -2027,10 +2027,149 @@
   justify-content: center;
 }
 
+/* ---------- Sunday Weekly Review Sheet ---------- */
+.wm-review-sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(20px, 2.4vh, 28px) clamp(24px, 2.8vw, 34px);
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.wm-review-week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--tray-bg);
+  border: 1px solid var(--tray-border);
+}
+
+.wm-review-week-label {
+  padding: 0 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.wm-review-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.wm-review-stats strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.wm-review-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.wm-review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--tray-bg);
+  border: 1px solid var(--tray-border);
+  min-height: 260px;
+}
+
+.wm-review-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.wm-review-sub {
+  margin: 0;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.wm-review-textarea {
+  flex: 1;
+  min-height: 160px;
+  margin-top: 4px;
+  resize: none;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--row-bg);
+  color: var(--text-primary);
+  font-size: 0.81rem;
+  line-height: 1.55;
+  padding: 12px 13px;
+  outline: none;
+  transition: background 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple);
+}
+
+.wm-review-textarea:focus {
+  background: var(--row-bg-hover);
+  border-color: var(--glass-pill-border);
+}
+
+.wm-review-textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.wm-review-history {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-hairline);
+  flex-wrap: wrap;
+}
+
+.wm-review-history-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wm-history-btn {
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.wm-history-btn:hover {
+  background: var(--row-bg-hover);
+  color: var(--text-primary);
+}
+
+.wm-history-btn.is-active {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-bg);
+}
+
 /* ---------- Vertical Monitor / Portrait Adaptation ---------- */
 .app-shell[data-layout='vertical'] .wm-quarters-grid,
 .app-shell[data-layout='vertical'] .wm-quarters-obj-grid,
-.app-shell[data-layout='vertical'] .wm-obj-grid-2 {
+.app-shell[data-layout='vertical'] .wm-obj-grid-2,
+.app-shell[data-layout='vertical'] .wm-review-grid {
   grid-template-columns: 1fr;
   grid-template-rows: auto;
 }
@@ -2064,7 +2203,8 @@
 @media (orientation: portrait) and (min-width: 681px) {
   .app-shell[data-layout='auto'] .wm-quarters-grid,
   .app-shell[data-layout='auto'] .wm-quarters-obj-grid,
-  .app-shell[data-layout='auto'] .wm-obj-grid-2 {
+  .app-shell[data-layout='auto'] .wm-obj-grid-2,
+  .app-shell[data-layout='auto'] .wm-review-grid {
     grid-template-columns: 1fr;
     grid-template-rows: auto;
   }

@@ -536,6 +536,16 @@
   font-weight: 600;
 }
 
+.tooltip-note {
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1px solid var(--glass-hairline);
+  font-size: 0.71rem;
+  line-height: 1.38;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
 /* ---------- Workspace Split (Wide Desktop) ---------- */
 .workspace-split {
   flex: 1;
@@ -744,6 +754,36 @@
   border-color: var(--text-primary);
 }
 
+.task-item.is-pinned:not(.is-completed) {
+  background: var(--row-bg-hover);
+  border-color: rgba(245, 158, 11, 0.38);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.08);
+}
+
+.frog-badge {
+  flex-shrink: 0;
+  font-size: 0.63rem;
+  font-weight: 750;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  letter-spacing: 0.02em;
+}
+
+[data-theme='dark'] .frog-badge {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.task-icon-btn.is-frog {
+  color: #d97706;
+}
+
+[data-theme='dark'] .task-icon-btn.is-frog {
+  color: #fbbf24;
+}
+
 /* Smooth circular Things 3 checkbox */
 .task-checkbox {
   width: 22px;
@@ -889,6 +929,52 @@
   color: var(--primary-fg);
   background: var(--primary-bg);
   border-color: var(--primary-bg);
+}
+
+/* Quiet 1-line Daily Log bar above Add Task */
+.daily-log-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  border-radius: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple);
+}
+
+.daily-log-bar:hover {
+  background: var(--tray-bg);
+}
+
+.daily-log-bar:focus-within {
+  background: var(--row-bg-hover);
+  border-color: var(--tray-border);
+}
+
+.daily-log-icon {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.daily-log-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.77rem;
+  padding: 5px 0;
+  outline: none;
+}
+
+.daily-log-input:focus {
+  color: var(--text-primary);
+}
+
+.daily-log-input::placeholder {
+  color: var(--text-tertiary);
 }
 
 /* Smooth pill Add Task input bar */

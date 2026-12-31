@@ -4,8 +4,10 @@ import {
   ArrowRightCircle,
   Check,
   Crosshair,
+  Flame,
   Inbox,
   ListChecks,
+  NotebookPen,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -21,6 +23,7 @@ interface TaskPanelProps {
   selectedDateKey: string;
   todayKey: string;
   tasks: Task[];
+  dailyNote: string;
   routines: string[];
   yesterdayUnfinishedCount: number;
   activeTaskId: string | null;
@@ -33,6 +36,8 @@ interface TaskPanelProps {
   onAddTask: (text: string) => void;
   onToggleTask: (taskId: string) => void;
   onUpdateTaskText: (taskId: string, text: string) => void;
+  onTogglePinTask: (taskId: string) => void;
+  onChangeDailyNote: (note: string) => void;
   onDeleteTask: (taskId: string) => void;
   onToggleRoutine: (text: string) => void;
   onLoadRoutines: () => void;
@@ -56,6 +61,7 @@ export const TaskPanel = memo(function TaskPanel({
   selectedDateKey,
   todayKey,
   tasks,
+  dailyNote,
   routines,
   yesterdayUnfinishedCount,
   activeTaskId,
@@ -68,6 +74,8 @@ export const TaskPanel = memo(function TaskPanel({
   onAddTask,
   onToggleTask,
   onUpdateTaskText,
+  onTogglePinTask,
+  onChangeDailyNote,
   onDeleteTask,
   onToggleRoutine,
   onLoadRoutines,
@@ -93,6 +101,13 @@ export const TaskPanel = memo(function TaskPanel({
     () => new Set(routines.map((r) => r.trim().toLowerCase())),
     [routines]
   );
+
+  const sortedTasks = useMemo(() => {
+    const pinnedIdx = tasks.findIndex((t) => t.pinned);
+    if (pinnedIdx <= 0) return tasks;
+    const pinned = tasks[pinnedIdx];
+    return [pinned, ...tasks.slice(0, pinnedIdx), ...tasks.slice(pinnedIdx + 1)];
+  }, [tasks]);
 
   const missingRoutinesCount = useMemo(() => {
     if (routines.length === 0) return 0;
@@ -239,7 +254,7 @@ export const TaskPanel = memo(function TaskPanel({
             </div>
           </div>
         ) : (
-          tasks.map((task) => {
+          sortedTasks.map((task) => {
             const isFocused = activeTaskId === task.id;
             const isEditing = editingId === task.id;
             const isRitual = routineSet.has(task.text.trim().toLowerCase());
@@ -249,7 +264,7 @@ export const TaskPanel = memo(function TaskPanel({
                 key={task.id}
                 className={`task-item ${task.completed ? 'is-completed' : ''} ${
                   isFocused ? 'is-focused' : ''
-                }`}
+                } ${task.pinned ? 'is-pinned' : ''}`}
               >
                 <button
                   type="button"
@@ -282,6 +297,11 @@ export const TaskPanel = memo(function TaskPanel({
                     />
                   ) : (
                     <>
+                      {task.pinned && (
+                        <span className="frog-badge" title="Today's #1 Non-Negotiable">
+                          #1
+                        </span>
+                      )}
                       <span
                         className="task-text"
                         title="Double-click to edit"
@@ -314,6 +334,15 @@ export const TaskPanel = memo(function TaskPanel({
                   )}
                   <button
                     type="button"
+                    className={`task-icon-btn ${task.pinned ? 'is-active is-frog' : ''}`}
+                    aria-label={task.pinned ? 'Unpin #1 priority' : 'Pin as #1 Non-Negotiable'}
+                    title={task.pinned ? 'Today’s #1 Non-Negotiable (click to unpin)' : 'Set as #1 Non-Negotiable'}
+                    onClick={() => onTogglePinTask(task.id)}
+                  >
+                    <Flame size={13} fill={task.pinned ? 'currentColor' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
                     className={`task-icon-btn ${isRitual ? 'is-active' : ''}`}
                     aria-label={isRitual ? 'Remove from Daily Rituals' : 'Star as Daily Ritual'}
                     title={isRitual ? 'Saved Daily Ritual' : 'Star as Daily Ritual'}
@@ -343,6 +372,23 @@ export const TaskPanel = memo(function TaskPanel({
             );
           })
         )}
+      </div>
+
+      <div className="daily-log-bar">
+        <NotebookPen size={13} className="daily-log-icon" />
+        <input
+          type="text"
+          className="daily-log-input"
+          maxLength={180}
+          placeholder={
+            isToday
+              ? 'One-line log for today… (shows on heatmap hover)'
+              : `One-line log for ${formatShortDate(selectedDateKey)}…`
+          }
+          aria-label="Daily one-line log"
+          value={dailyNote}
+          onChange={(e) => onChangeDailyNote(e.target.value)}
+        />
       </div>
 
       <form className="add-task-form" onSubmit={handleSubmit}>

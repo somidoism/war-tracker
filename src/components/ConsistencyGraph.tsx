@@ -17,6 +17,7 @@ interface ConsistencyGraphProps {
   onSelectYear: (year: TrackerYear) => void;
   tasksByDate: Record<string, Task[]>;
   focusMinutesByDate: Record<string, number>;
+  dailyNotesByDate: Record<string, string>;
   todayKey: string;
   selectedDateKey: string;
   onSelectDate: (dateKey: string) => void;
@@ -26,6 +27,7 @@ interface TooltipState {
   dateKey: string;
   count: number;
   focusMinutes: number;
+  dailyNote?: string;
   x: number;
   y: number;
 }
@@ -46,6 +48,7 @@ export const ConsistencyGraph = memo(function ConsistencyGraph({
   onSelectYear,
   tasksByDate,
   focusMinutesByDate,
+  dailyNotesByDate,
   todayKey,
   selectedDateKey,
   onSelectDate,
@@ -83,11 +86,12 @@ export const ConsistencyGraph = memo(function ConsistencyGraph({
         dateKey,
         count,
         focusMinutes: focusMinutesByDate[dateKey] ?? 0,
+        dailyNote: dailyNotesByDate[dateKey],
         x: clampedX,
         y: rect.top - 10,
       });
     },
-    [focusMinutesByDate]
+    [focusMinutesByDate, dailyNotesByDate]
   );
 
   const handleYearChange = useCallback(
@@ -227,6 +231,9 @@ export const ConsistencyGraph = memo(function ConsistencyGraph({
                 : `${PEAK_DAILY_GOAL - tooltip.count} more for peak green`}
               {tooltip.focusMinutes > 0 ? ` · ${tooltip.focusMinutes}m focused` : ''}
             </div>
+            {tooltip.dailyNote && (
+              <div className="tooltip-note">“{tooltip.dailyNote}”</div>
+            )}
           </div>,
           document.body
         )}

@@ -34,6 +34,7 @@ export function createDefaultState(): TrackerState {
     userName: 'Louis',
     tasksByDate: {},
     focusMinutesByDate: {},
+    dailyNotesByDate: {},
     routines: [],
     settings: { ...DEFAULT_SETTINGS },
     todoist: { ...DEFAULT_TODOIST },
@@ -92,6 +93,7 @@ function normalizeState(raw: unknown): TrackerState {
             typeof t.pomodoros === 'number' && Number.isFinite(t.pomodoros) && t.pomodoros >= 0
               ? Math.floor(t.pomodoros)
               : 0,
+          pinned: t.pinned === true ? true : undefined,
           todoistId: typeof t.todoistId === 'string' && t.todoistId ? t.todoistId : undefined,
           warMapActionId:
             typeof t.warMapActionId === 'string' && t.warMapActionId ? t.warMapActionId : undefined,
@@ -119,6 +121,17 @@ function normalizeState(raw: unknown): TrackerState {
       if (Number.isFinite(num) && num > 0) {
         focusMinutesByDate[dateKey] = Math.round(num);
       }
+    }
+  }
+
+  const dailyNotesByDate: Record<string, string> = {};
+  if (obj.dailyNotesByDate && typeof obj.dailyNotesByDate === 'object') {
+    for (const [dateKey, note] of Object.entries(
+      obj.dailyNotesByDate as Record<string, unknown>
+    )) {
+      if (!isValidTrackerDateKey(dateKey) || typeof note !== 'string') continue;
+      const cleaned = note.trim().slice(0, 180);
+      if (cleaned) dailyNotesByDate[dateKey] = cleaned;
     }
   }
 
@@ -187,6 +200,7 @@ function normalizeState(raw: unknown): TrackerState {
     userName,
     tasksByDate,
     focusMinutesByDate,
+    dailyNotesByDate,
     routines,
     lastAutoLoadedDate,
     settings,
@@ -467,6 +481,43 @@ export function useTrackerStore() {
             task.id === taskId ? { ...task, text: trimmed } : task
           ),
         },
+      };
+    });
+  }, []);
+
+  const togglePinTask = useCallback((dateKey: string, taskId: string): void => {
+    setState((prev) => {
+      const existing = prev.tasksByDate[dateKey];
+      if (!existing) return prev;
+      const target = existing.find((t) => t.id === taskId);
+      if (!target) return prev;
+      const nextPinned = !target.pinned;
+      return {
+        ...prev,
+        tasksByDate: {
+          ...prev.tasksByDate,
+          [dateKey]: existing.map((t) => ({
+            ...t,
+            pinned: t.id === taskId ? (nextPinned ? true : undefined) : undefined,
+          })),
+        },
+      };
+    });
+  }, []);
+
+  const setDailyNote = useCallback((dateKey: string, note: string): void => {
+    if (!isValidTrackerDateKey(dateKey)) return;
+    const clipped = note.slice(0, 180);
+    setState((prev) => {
+      const nextNotes = { ...prev.dailyNotesByDate };
+      if (!clipped.trim()) {
+        delete nextNotes[dateKey];
+      } else {
+        nextNotes[dateKey] = clipped;
+      }
+      return {
+        ...prev,
+        dailyNotesByDate: nextNotes,
       };
     });
   }, []);
@@ -910,6 +961,8 @@ export function useTrackerStore() {
     toggleTask,
     completeTask,
     updateTaskText,
+    togglePinTask,
+    setDailyNote,
     deleteTask,
     moveTaskById,
     syncTodoistInboxTasks,

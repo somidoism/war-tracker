@@ -45,6 +45,7 @@ export function createEmptyYearData(year: number): WarMapYearData {
       Q3: { theme: '', objectives: [], reflection: '' },
       Q4: { theme: '', objectives: [], reflection: '' },
     },
+    weeklyReviews: {},
     riceProjects: [],
   };
 }

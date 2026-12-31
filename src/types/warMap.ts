@@ -1,4 +1,4 @@
-export type WarMapTab = 'annual' | 'monthly' | 'objectives' | 'rice';
+export type WarMapTab = 'annual' | 'monthly' | 'objectives' | 'review' | 'rice';
 
 export type QuarterKey = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
@@ -37,6 +37,14 @@ export interface QuarterPlan {
   reflection: string;
 }
 
+export interface WeeklyReview {
+  weekStartKey: string; // Monday YYYY-MM-DD
+  movedNeedle: string;
+  wastedTime: string;
+  topPriorities: string;
+  updatedAt: number;
+}
+
 export interface RiceProject {
   id: string;
   name: string;
@@ -59,6 +67,7 @@ export interface WarMapYearData {
   monthlyObjectives: Record<MonthKey, ObjectiveItem[]>; // keyed by YYYY-MM
   annualObjectives: ObjectiveItem[];
   quarters: Record<QuarterKey, QuarterPlan>;
+  weeklyReviews?: Record<string, WeeklyReview>; // keyed by Monday YYYY-MM-DD
   riceProjects: RiceProject[];
 }
 

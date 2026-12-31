@@ -26,11 +26,13 @@ import { AnnualWarMapView } from './AnnualWarMapView';
 import { MonthlyWarMapView } from './MonthlyWarMapView';
 import { ObjectivesView } from './ObjectivesView';
 import { RicePrioritizationView } from './RicePrioritizationView';
+import { WeeklyReviewView } from './WeeklyReviewView';
 
 const WAR_MAP_TABS: readonly SegmentedOption<WarMapTab>[] = [
   { value: 'annual', label: 'Annual' },
   { value: 'monthly', label: 'Monthly' },
   { value: 'objectives', label: 'Objectives' },
+  { value: 'review', label: 'Review' },
   { value: 'rice', label: 'RICE' },
 ];
 
@@ -39,6 +41,7 @@ type WarMapStoreHandle = ReturnType<typeof useWarMapStore>;
 interface WarMapModuleProps {
   store: WarMapStoreHandle;
   trackerTasksByDate: Record<string, Task[]>;
+  focusMinutesByDate: Record<string, number>;
   onAddMonthlyAction: (dateKey: string, text: string) => void;
   onToggleMonthlyAction: (year: number, dateKey: string, itemId: string) => void;
   onUpdateMonthlyAction: (year: number, dateKey: string, itemId: string, text: string) => void;
@@ -49,6 +52,7 @@ interface WarMapModuleProps {
 export function WarMapModule({
   store,
   trackerTasksByDate,
+  focusMinutesByDate,
   onAddMonthlyAction,
   onToggleMonthlyAction,
   onUpdateMonthlyAction,
@@ -375,6 +379,19 @@ export function WarMapModule({
             </>
           )}
 
+          {activeTab === 'review' && (
+            <WeeklyReviewView
+              year={selectedYear}
+              todayKey={todayKey}
+              reviews={rawYearData.weeklyReviews ?? {}}
+              trackerTasksByDate={trackerTasksByDate}
+              focusMinutesByDate={focusMinutesByDate}
+              onUpdateReview={(weekStartKey, patch) =>
+                store.updateWeeklyReview(selectedYear, weekStartKey, patch)
+              }
+            />
+          )}
+
           {activeTab === 'rice' && (
             <>
               <button type="button" className="wm-pill-btn" onClick={handleSortRice}>
@@ -448,6 +465,19 @@ export function WarMapModule({
               onUpdateQuarterObjective={(q, id, text) => store.updateQuarterObjective(selectedYear, q, id, text)}
               onDeleteQuarterObjective={(q, id) => store.deleteQuarterObjective(selectedYear, q, id)}
               onOpenMonth={handleOpenMonth}
+            />
+          )}
+
+          {activeTab === 'review' && (
+            <WeeklyReviewView
+              year={selectedYear}
+              todayKey={todayKey}
+              reviews={rawYearData.weeklyReviews ?? {}}
+              trackerTasksByDate={trackerTasksByDate}
+              focusMinutesByDate={focusMinutesByDate}
+              onUpdateReview={(weekStartKey, patch) =>
+                store.updateWeeklyReview(selectedYear, weekStartKey, patch)
+              }
             />
           )}
 
