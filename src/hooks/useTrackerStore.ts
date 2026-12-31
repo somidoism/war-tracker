@@ -489,6 +489,32 @@ export function useTrackerStore() {
     });
   }, []);
 
+  const moveTaskById = useCallback(
+    (fromDateKey: string, toDateKey: string, taskId: string): void => {
+      if (fromDateKey === toDateKey || !isValidTrackerDateKey(toDateKey)) return;
+      setState((prev) => {
+        const sourceList = prev.tasksByDate[fromDateKey];
+        if (!sourceList) return prev;
+        const target = sourceList.find((t) => t.id === taskId);
+        if (!target) return prev;
+
+        const nextTasksByDate = { ...prev.tasksByDate };
+        const remaining = sourceList.filter((t) => t.id !== taskId);
+        if (remaining.length === 0) delete nextTasksByDate[fromDateKey];
+        else nextTasksByDate[fromDateKey] = remaining;
+
+        const destList = (nextTasksByDate[toDateKey] ?? []).filter((t) => t.id !== taskId);
+        nextTasksByDate[toDateKey] = [...destList, target];
+
+        return {
+          ...prev,
+          tasksByDate: nextTasksByDate,
+        };
+      });
+    },
+    []
+  );
+
   const syncTodoistInboxTasks = useCallback(
     (
       dateKey: string,
@@ -511,12 +537,12 @@ export function useTrackerStore() {
         const updated: Task[] = [];
 
         // Collect Todoist IDs already assigned to other scheduled dates (e.g. future Monthly War Map tasks)
-        // so polling Inbox never duplicates a future War Map task onto todayKey.
-        const scheduledElsewhereIds = new Set<string>();
+        // so polling Inbox never duplicates a future task onto todayKey.
+        const scheduledElsewhereById = new Map<string, string>();
         for (const [otherDate, list] of Object.entries(prev.tasksByDate)) {
           if (otherDate === dateKey) continue;
           for (const item of list) {
-            if (item.todoistId) scheduledElsewhereIds.add(item.todoistId);
+            if (item.todoistId) scheduledElsewhereById.set(item.todoistId, otherDate);
           }
         }
 
@@ -563,9 +589,51 @@ export function useTrackerStore() {
           }
         }
 
+        const nextTasksByDate = { ...prev.tasksByDate };
+
         for (const remote of inboxTasks) {
           const remoteId = String(remote.id);
-          if (matchedIds.has(remoteId) || ignoreIds?.has(remoteId) || scheduledElsewhereIds.has(remoteId)) {
+          if (matchedIds.has(remoteId) || ignoreIds?.has(remoteId)) {
+            continue;
+          }
+
+          // If this Todoist task is already scheduled on another date, update its content in place
+          const existingOtherDate = scheduledElsewhereById.get(remoteId);
+          if (existingOtherDate) {
+            const list = nextTasksByDate[existingOtherDate];
+            if (list) {
+              nextTasksByDate[existingOtherDate] = list.map((t) =>
+                t.todoistId === remoteId ? { ...t, text: remote.content } : t
+              );
+            }
+            continue;
+          }
+
+          // If Todoist task has an explicit future due date inside 2027-2028, route it to that future date
+          if (remote.dueDate && remote.dueDate > dateKey && isValidTrackerDateKey(remote.dueDate)) {
+            const futureList = nextTasksByDate[remote.dueDate] ?? [];
+            const normalized = remote.content.trim().toLowerCase();
+            const localMatchIdx = futureList.findIndex(
+              (t) => !t.todoistId && !t.completed && t.text.trim().toLowerCase() === normalized
+            );
+            if (localMatchIdx !== -1) {
+              nextTasksByDate[remote.dueDate] = futureList.map((t, i) =>
+                i === localMatchIdx ? { ...t, todoistId: remoteId } : t
+              );
+            } else {
+              nextTasksByDate[remote.dueDate] = [
+                ...futureList,
+                {
+                  id: createId(),
+                  text: remote.content,
+                  completed: false,
+                  createdAt: Date.now(),
+                  pomodoros: 0,
+                  todoistId: remoteId,
+                  source: 'todoist',
+                },
+              ];
+            }
             continue;
           }
 
@@ -578,7 +646,7 @@ export function useTrackerStore() {
             updated[localMatchIdx] = {
               ...updated[localMatchIdx],
               todoistId: remoteId,
-              source: 'todoist',
+              source: updated[localMatchIdx].warMapActionId ? 'warmap' : 'todoist',
             };
             matchedIds.add(remoteId);
             continue;
@@ -595,7 +663,6 @@ export function useTrackerStore() {
           });
         }
 
-        const nextTasksByDate = { ...prev.tasksByDate };
         if (updated.length > 0) {
           nextTasksByDate[dateKey] = updated;
         } else {
@@ -844,6 +911,7 @@ export function useTrackerStore() {
     completeTask,
     updateTaskText,
     deleteTask,
+    moveTaskById,
     syncTodoistInboxTasks,
     updateTodoistConfig,
     toggleRoutine,

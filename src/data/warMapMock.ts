@@ -83,20 +83,8 @@ export function createWarMapMockState(): WarMapState {
 
   const y2027 = createEmptyYearData(2027);
   y2027.assignments = assignments;
-  y2027.actionItems = [
-    { id: 'wm-a1', dateKey: '2027-01-01', text: 'Finalize Q1 War Map milestones', completed: true, createdAt: 1 },
-    { id: 'wm-a2', dateKey: '2027-01-01', text: 'Lock January focus blocks', completed: false, createdAt: 2 },
-    { id: 'wm-a3', dateKey: '2027-01-04', text: 'Wireframe landing page & pricing', completed: false, createdAt: 3 },
-    { id: 'wm-a4', dateKey: '2027-01-04', text: 'Audit conversion funnel baseline', completed: false, createdAt: 4 },
-    { id: 'wm-a5', dateKey: '2027-01-05', text: 'Build pricing comparison block', completed: false, createdAt: 5 },
-    { id: 'wm-a6', dateKey: '2027-01-07', text: 'Send beta invite batch #1', completed: false, createdAt: 6 },
-    { id: 'wm-a7', dateKey: '2027-01-11', text: 'Ship onboarding checklist flow', completed: false, createdAt: 7 },
-    { id: 'wm-a8', dateKey: '2027-01-14', text: 'Record demo video walkthrough', completed: false, createdAt: 8 },
-    { id: 'wm-a9', dateKey: '2027-01-18', text: 'Launch readiness QA pass', completed: false, createdAt: 9 },
-    { id: 'wm-a10', dateKey: '2027-01-22', text: 'Publish public launch thread', completed: false, createdAt: 10 },
-    { id: 'wm-a11', dateKey: '2027-02-01', text: 'Draft onboarding email sequence', completed: false, createdAt: 11 },
-    { id: 'wm-a12', dateKey: '2027-03-08', text: 'Contact top 15 partner leads', completed: false, createdAt: 12 },
-  ];
+  // Daily action items for 2027–2028 are unified with Tracker's tasksByDate (start clean so no fake tasks pollute consistency).
+  y2027.actionItems = [];
 
   y2027.monthlyObjectives['2027-01'] = [
     { id: 'mo-1', text: 'Finalize War Map UI spec & layout', completed: true },

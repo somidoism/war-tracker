@@ -17,6 +17,8 @@ export interface TodoistTask {
   project_id: string;
   is_completed?: boolean;
   checked?: boolean;
+  due?: { date?: string } | null;
+  dueDate?: string; // normalized YYYY-MM-DD when present
 }
 
 export interface TodoistSyncResult {
@@ -142,10 +144,13 @@ export async function fetchInboxTasks(
       if (String(task.project_id) !== String(inboxProjectId)) continue;
       if (task.is_completed === true || task.checked === true) continue;
       if (!task.content || !task.content.trim()) continue;
+      const rawDue = typeof task.due?.date === 'string' ? task.due.date.slice(0, 10) : undefined;
+      const dueDate = rawDue && /^\d{4}-\d{2}-\d{2}$/.test(rawDue) ? rawDue : undefined;
       collected.push({
         id: String(task.id),
         content: task.content.trim(),
         project_id: String(task.project_id),
+        dueDate,
       });
     }
 

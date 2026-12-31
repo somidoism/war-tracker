@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { WAR_MAP_PALETTE } from '../../data/warMapMock';
 import type { useWarMapStore } from '../../hooks/useWarMapStore';
-import type { LegendCategory, WarMapTab } from '../../types/warMap';
+import type { Task } from '../../types/tracker';
+import type { LegendCategory, MonthlyActionItem, WarMapTab } from '../../types/warMap';
 import {
   MONTH_INITIALS,
   MONTH_NAMES,
@@ -37,15 +38,17 @@ type WarMapStoreHandle = ReturnType<typeof useWarMapStore>;
 
 interface WarMapModuleProps {
   store: WarMapStoreHandle;
+  trackerTasksByDate: Record<string, Task[]>;
   onAddMonthlyAction: (dateKey: string, text: string) => void;
-  onToggleMonthlyAction: (year: number, itemId: string) => void;
-  onUpdateMonthlyAction: (year: number, itemId: string, text: string) => void;
-  onDeleteMonthlyAction: (year: number, itemId: string) => void;
-  onRescheduleMonthlyAction: (sourceYear: number, itemId: string, targetDateKey: string) => void;
+  onToggleMonthlyAction: (year: number, dateKey: string, itemId: string) => void;
+  onUpdateMonthlyAction: (year: number, dateKey: string, itemId: string, text: string) => void;
+  onDeleteMonthlyAction: (year: number, dateKey: string, itemId: string) => void;
+  onRescheduleMonthlyAction: (sourceYear: number, sourceDateKey: string, itemId: string, targetDateKey: string) => void;
 }
 
 export function WarMapModule({
   store,
+  trackerTasksByDate,
   onAddMonthlyAction,
   onToggleMonthlyAction,
   onUpdateMonthlyAction,
@@ -78,7 +81,32 @@ export function WarMapModule({
     };
   }, []);
 
-  const yearData = store.getYearData(selectedYear);
+  const rawYearData = store.getYearData(selectedYear);
+
+  // Single source of truth for 2027–2028 daily tasks: mirror Tracker's live tasksByDate
+  // (including Today's Tasks, future dates, Todoist Inbox, Daily Rituals, Carry Over) directly
+  // into Monthly & Annual War Map with zero drift or duplicates.
+  const yearData = useMemo(() => {
+    if (selectedYear !== 2027 && selectedYear !== 2028) return rawYearData;
+    const prefix = `${selectedYear}-`;
+    const unified: MonthlyActionItem[] = [];
+    for (const [dateKey, list] of Object.entries(trackerTasksByDate)) {
+      if (!dateKey.startsWith(prefix)) continue;
+      for (const t of list) {
+        unified.push({
+          id: t.id,
+          dateKey,
+          text: t.text,
+          completed: t.completed,
+          createdAt: t.createdAt,
+        });
+      }
+    }
+    return {
+      ...rawYearData,
+      actionItems: unified,
+    };
+  }, [rawYearData, selectedYear, trackerTasksByDate]);
 
   // Annual Palette Dock state
   const [activeBrushId, setActiveBrushId] = useState<string | null>(store.state.legend[0]?.id ?? null);
@@ -393,10 +421,12 @@ export function WarMapModule({
                 setSelectedMonth(m);
               }}
               onAddActionItem={onAddMonthlyAction}
-              onToggleActionItem={(id) => onToggleMonthlyAction(selectedYear, id)}
-              onUpdateActionItem={(id, text) => onUpdateMonthlyAction(selectedYear, id, text)}
-              onDeleteActionItem={(id) => onDeleteMonthlyAction(selectedYear, id)}
-              onRescheduleActionItem={(id, target) => onRescheduleMonthlyAction(selectedYear, id, target)}
+              onToggleActionItem={(dateKey, id) => onToggleMonthlyAction(selectedYear, dateKey, id)}
+              onUpdateActionItem={(dateKey, id, text) => onUpdateMonthlyAction(selectedYear, dateKey, id, text)}
+              onDeleteActionItem={(dateKey, id) => onDeleteMonthlyAction(selectedYear, dateKey, id)}
+              onRescheduleActionItem={(dateKey, id, target) =>
+                onRescheduleMonthlyAction(selectedYear, dateKey, id, target)
+              }
               onAddMonthlyObjective={(m, text) => store.addMonthlyObjective(selectedYear, m, text)}
               onToggleMonthlyObjective={(mk, id) => store.toggleMonthlyObjective(selectedYear, mk, id)}
               onUpdateMonthlyObjective={(mk, id, text) => store.updateMonthlyObjective(selectedYear, mk, id, text)}

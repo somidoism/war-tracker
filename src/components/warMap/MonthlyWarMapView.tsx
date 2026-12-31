@@ -21,10 +21,10 @@ interface MonthlyWarMapViewProps {
   onChangeMonth: (month1Based: number) => void;
   onChangeYearAndMonth: (year: number, month1Based: number) => void;
   onAddActionItem: (dateKey: string, text: string) => void;
-  onToggleActionItem: (itemId: string) => void;
-  onUpdateActionItem: (itemId: string, text: string) => void;
-  onDeleteActionItem: (itemId: string) => void;
-  onRescheduleActionItem: (itemId: string, targetDateKey: string) => void;
+  onToggleActionItem: (dateKey: string, itemId: string) => void;
+  onUpdateActionItem: (dateKey: string, itemId: string, text: string) => void;
+  onDeleteActionItem: (dateKey: string, itemId: string) => void;
+  onRescheduleActionItem: (dateKey: string, itemId: string, targetDateKey: string) => void;
   onAddMonthlyObjective: (month1Based: number, text: string) => void;
   onToggleMonthlyObjective: (mk: MonthKey, objId: string) => void;
   onUpdateMonthlyObjective: (mk: MonthKey, objId: string, text: string) => void;
@@ -278,9 +278,21 @@ export function MonthlyWarMapView({
                 )}
 
                 <div className="wm-cal-day-head">
-                  <span className={`wm-day-num-badge tabular ${isToday ? 'is-today' : ''}`}>
-                    {dayNum}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span className={`wm-day-num-badge tabular ${isToday ? 'is-today' : ''}`}>
+                      {dayNum}
+                    </span>
+                    {items.length > 0 && (
+                      <span
+                        className={`wm-day-task-count tabular ${
+                          items.filter((it) => it.completed).length >= 5 ? 'is-peak' : ''
+                        }`}
+                        title={`${items.filter((it) => it.completed).length} of ${items.length} tasks completed`}
+                      >
+                        {items.filter((it) => it.completed).length}/{items.length}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className="wm-action-add-btn"
@@ -306,7 +318,7 @@ export function MonthlyWarMapView({
                         className={`wm-circle-check ${item.completed ? 'is-checked' : ''}`}
                         style={{ width: 14, height: 14, marginTop: 1.5 }}
                         aria-label={item.completed ? 'Mark action incomplete' : 'Mark action complete'}
-                        onClick={() => onToggleActionItem(item.id)}
+                        onClick={() => onToggleActionItem(item.dateKey, item.id)}
                       >
                         {item.completed && <Check size={8.5} strokeWidth={3} />}
                       </button>
@@ -319,12 +331,12 @@ export function MonthlyWarMapView({
                             autoFocus
                             onChange={(e) => setEditActionDraft(e.target.value)}
                             onBlur={() => {
-                              if (editActionDraft.trim()) onUpdateActionItem(item.id, editActionDraft);
+                              if (editActionDraft.trim()) onUpdateActionItem(item.dateKey, item.id, editActionDraft);
                               setEditingActionId(null);
                             }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
-                                if (editActionDraft.trim()) onUpdateActionItem(item.id, editActionDraft);
+                                if (editActionDraft.trim()) onUpdateActionItem(item.dateKey, item.id, editActionDraft);
                                 setEditingActionId(null);
                               } else if (e.key === 'Escape') {
                                 setEditingActionId(null);
@@ -359,7 +371,7 @@ export function MonthlyWarMapView({
                           }
                           onChange={(targetDateKey) => {
                             if (targetDateKey && targetDateKey !== item.dateKey) {
-                              onRescheduleActionItem(item.id, targetDateKey);
+                              onRescheduleActionItem(item.dateKey, item.id, targetDateKey);
                             }
                           }}
                         />
@@ -369,7 +381,7 @@ export function MonthlyWarMapView({
                           style={{ width: 17, height: 17 }}
                           title="Delete"
                           aria-label="Delete action"
-                          onClick={() => onDeleteActionItem(item.id)}
+                          onClick={() => onDeleteActionItem(item.dateKey, item.id)}
                         >
                           <Trash2 size={10} />
                         </button>
