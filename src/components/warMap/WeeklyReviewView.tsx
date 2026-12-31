@@ -95,11 +95,23 @@ function getWeekNumForDate(dateKey: string): { year: number; weekNum: number } {
   return { year: p.year, weekNum: Math.min(52, Math.floor(diffDays / 7) + 1) };
 }
 
-function getReviewPreview(r: WeeklyReview): string {
-  const first = r.movedNeedle.trim() || r.topPriorities.trim() || r.wastedTime.trim();
-  if (!first) return 'Empty draft';
-  const singleLine = first.split('\n')[0].trim();
-  return singleLine.length > 64 ? `${singleLine.slice(0, 64)}…` : singleLine;
+function computeWeekStats(
+  startKey: string,
+  endKey: string,
+  trackerTasksByDate: Record<string, Task[]>,
+  focusMinutesByDate: Record<string, number>
+): { completed: number; peakDays: number; focusMinutes: number } {
+  const days = expandDateRange(startKey, endKey);
+  let completed = 0;
+  let peakDays = 0;
+  let focusMinutes = 0;
+  for (const dk of days) {
+    const done = (trackerTasksByDate[dk] ?? []).filter((t) => t.completed).length;
+    completed += done;
+    if (done >= 5) peakDays += 1;
+    focusMinutes += focusMinutesByDate[dk] ?? 0;
+  }
+  return { completed, peakDays, focusMinutes };
 }
 
 const QUARTER_WEEK_GROUPS = [
@@ -231,19 +243,16 @@ export function WeeklyReviewView({
       activeReview.topPriorities.trim()
   );
 
-  const weekStats = useMemo(() => {
-    const days = expandDateRange(activeSlot.startKey, activeSlot.endKey);
-    let completed = 0;
-    let peakDays = 0;
-    let focusMinutes = 0;
-    for (const dk of days) {
-      const done = (trackerTasksByDate[dk] ?? []).filter((t) => t.completed).length;
-      completed += done;
-      if (done >= 5) peakDays += 1;
-      focusMinutes += focusMinutesByDate[dk] ?? 0;
-    }
-    return { completed, peakDays, focusMinutes };
-  }, [activeSlot.startKey, activeSlot.endKey, trackerTasksByDate, focusMinutesByDate]);
+  const weekStats = useMemo(
+    () =>
+      computeWeekStats(
+        activeSlot.startKey,
+        activeSlot.endKey,
+        trackerTasksByDate,
+        focusMinutesByDate
+      ),
+    [activeSlot.startKey, activeSlot.endKey, trackerTasksByDate, focusMinutesByDate]
+  );
 
   // Archive items newest first (handles both new Jan-1-anchored keys and any legacy keys gracefully)
   const archiveItems = useMemo(() => {
@@ -327,6 +336,12 @@ export function WeeklyReviewView({
             archiveItems.map((item) => {
               const info = getWeekNumForDate(item.weekStartKey);
               const slot = buildYearWeeks(info.year)[info.weekNum - 1];
+              const stats = computeWeekStats(
+                slot.startKey,
+                slot.endKey,
+                trackerTasksByDate,
+                focusMinutesByDate
+              );
               const isSelected = item.weekStartKey === selectedWeekKey;
               const isCur =
                 info.year === todayInfo.year && info.weekNum === todayInfo.weekNum;
@@ -358,7 +373,9 @@ export function WeeklyReviewView({
                       )}
                     </span>
                   </div>
-                  <div className="wm-archive-preview">{getReviewPreview(item)}</div>
+                  <div className="wm-archive-preview tabular">
+                    {stats.completed} done · {stats.peakDays} peak · {formatMinutesCompact(stats.focusMinutes)}
+                  </div>
                 </button>
               );
             })
