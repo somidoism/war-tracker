@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { LegendCategory, MonthKey, WarMapYearData } from '../../types/warMap';
 import {
   MONTH_NAMES,
   WEEKDAY_LABELS_SHORT,
   buildMonthMatrix,
+  formatCompactDayRange,
   formatMonthKey,
-  formatShortRange,
-  getMonthCommitmentRanges,
+  getDaysInMonth,
+  getMonthCategorySummaries,
   getQuarterForMonth,
 } from '../../utils/warMapDate';
 import { AppleDatePicker } from './AppleDatePicker';
@@ -59,6 +60,7 @@ export function MonthlyWarMapView({
   const [editingActionId, setEditingActionId] = useState<string | null>(null);
   const [editActionDraft, setEditActionDraft] = useState('');
   const [openRescheduleId, setOpenRescheduleId] = useState<string | null>(null);
+  const [expandedCatId, setExpandedCatId] = useState<string | null>(null);
 
   const monthKey = formatMonthKey(year, month);
   const monthObjectives = yearData.monthlyObjectives[monthKey] ?? [];
@@ -84,9 +86,14 @@ export function MonthlyWarMapView({
     return map;
   }, [yearData.actionItems, monthKey]);
 
-  const commitmentRanges = useMemo(
-    () => getMonthCommitmentRanges(year, month, yearData.assignments),
+  const daysInMonth = getDaysInMonth(year, month);
+  const categorySummaries = useMemo(
+    () => getMonthCategorySummaries(year, month, yearData.assignments),
     [year, month, yearData.assignments]
+  );
+  const totalMappedDays = useMemo(
+    () => categorySummaries.reduce((sum, item) => sum + item.totalDays, 0),
+    [categorySummaries]
   );
 
   const handlePrevMonth = () => {
@@ -205,31 +212,83 @@ export function MonthlyWarMapView({
           </form>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-          <span className="wm-eyebrow">Commitments</span>
-          {commitmentRanges.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="wm-eyebrow">Commitments</span>
+            {totalMappedDays > 0 && (
+              <span className="wm-commit-total tabular">
+                {totalMappedDays}/{daysInMonth}d
+              </span>
+            )}
+          </div>
+
+          {categorySummaries.length === 0 ? (
             <div className="wm-sheet-hint">
               No blocks painted for {MONTH_NAMES[month - 1]} yet.
             </div>
           ) : (
-            commitmentRanges.map((r, i) => {
-              const cat = legendMap.get(r.categoryId);
-              if (!cat) return null;
-              return (
-                <div
-                  key={`${r.categoryId}-${r.startKey}-${i}`}
-                  className="wm-commitment-pill"
-                >
-                  <span className="wm-commitment-dot" style={{ backgroundColor: cat.color }} />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="wm-commitment-name">{cat.name}</div>
-                    <div className="wm-commitment-range tabular">
-                      {formatShortRange(r.startKey, r.endKey)} · {r.dayCount}d
+            <>
+              {/* Apple Storage-style proportional allocation bar */}
+              <div className="wm-alloc-bar" aria-hidden="true">
+                {categorySummaries.map((summary) => {
+                  const cat = legendMap.get(summary.categoryId);
+                  if (!cat) return null;
+                  const pct = (summary.totalDays / daysInMonth) * 100;
+                  return (
+                    <span
+                      key={summary.categoryId}
+                      className="wm-alloc-seg"
+                      style={{ width: `${pct}%`, backgroundColor: cat.color }}
+                      title={`${cat.name}: ${summary.totalDays}d`}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="wm-commit-list">
+                {categorySummaries.map((summary) => {
+                  const cat = legendMap.get(summary.categoryId);
+                  if (!cat) return null;
+                  const isExpanded = expandedCatId === summary.categoryId;
+                  const pct = Math.round((summary.totalDays / daysInMonth) * 100);
+                  return (
+                    <div
+                      key={summary.categoryId}
+                      className={`wm-commit-group ${isExpanded ? 'is-expanded' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="wm-commit-row"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedCatId((curr) =>
+                            curr === summary.categoryId ? null : summary.categoryId
+                          )
+                        }
+                      >
+                        <span className="wm-commitment-dot" style={{ backgroundColor: cat.color }} />
+                        <span className="wm-commitment-name">{cat.name}</span>
+                        <span className="wm-commit-days tabular">
+                          {summary.totalDays}d
+                          <span className="wm-commit-pct"> · {pct}%</span>
+                        </span>
+                        <ChevronDown size={13} className="wm-commit-chevron" />
+                      </button>
+
+                      {isExpanded && (
+                        <div className="wm-commit-chips tabular">
+                          {summary.ranges.map((r, i) => (
+                            <span key={`${r.startKey}-${i}`} className="wm-commit-chip">
+                              {formatCompactDayRange(r.startKey, r.endKey)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </div>
-              );
-            })
+                  );
+                })}
+              </div>
+            </>
           )}
         </div>
 

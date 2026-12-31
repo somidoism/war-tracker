@@ -876,10 +876,112 @@
   font-size: 0.79rem;
   font-weight: 600;
   color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wm-commitment-range {
   font-size: 0.69rem;
+  color: var(--text-secondary);
+}
+
+/* Grouped Monthly Commitments Summary */
+.wm-commit-total {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.wm-alloc-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--tray-bg);
+  gap: 2px;
+}
+
+.wm-alloc-seg {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s var(--ease-apple);
+}
+
+.wm-commit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-commit-group {
+  border-radius: 12px;
+  transition: background 0.16s var(--ease-apple);
+}
+
+.wm-commit-group.is-expanded {
+  background: var(--tray-bg);
+  padding-bottom: 8px;
+}
+
+.wm-commit-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  transition: background 0.15s var(--ease-apple);
+}
+
+.wm-commit-row:hover {
+  background: var(--tray-bg);
+}
+
+.wm-commit-days {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.wm-commit-pct {
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+.wm-commit-chevron {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-apple);
+}
+
+.wm-commit-group.is-expanded .wm-commit-chevron {
+  transform: rotate(180deg);
+}
+
+.wm-commit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 10px 0 27px;
+  animation: wm-popover-in 0.16s var(--ease-apple) both;
+}
+
+.wm-commit-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--row-bg);
+  border: 1px solid var(--row-border);
+  font-size: 0.65rem;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 

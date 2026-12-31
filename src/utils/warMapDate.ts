@@ -250,3 +250,40 @@ export function getMonthCommitmentRanges(
   if (current) ranges.push(current);
   return ranges;
 }
+
+export interface MonthCategorySummary {
+  categoryId: string;
+  totalDays: number;
+  ranges: MonthCommitmentRange[];
+}
+
+export function getMonthCategorySummaries(
+  year: number,
+  month1Based: number,
+  assignments: Record<string, { categoryId: string }>
+): MonthCategorySummary[] {
+  const ranges = getMonthCommitmentRanges(year, month1Based, assignments);
+  const byCat = new Map<string, MonthCategorySummary>();
+  for (const r of ranges) {
+    const existing = byCat.get(r.categoryId);
+    if (existing) {
+      existing.totalDays += r.dayCount;
+      existing.ranges.push(r);
+    } else {
+      byCat.set(r.categoryId, {
+        categoryId: r.categoryId,
+        totalDays: r.dayCount,
+        ranges: [r],
+      });
+    }
+  }
+  return Array.from(byCat.values()).sort((a, b) => b.totalDays - a.totalDays);
+}
+
+export function formatCompactDayRange(startKey: string, endKey: string): string {
+  const s = parseDateKey(startKey);
+  const e = parseDateKey(endKey);
+  if (!s || !e) return '';
+  if (s.day === e.day) return `${s.day}`;
+  return `${s.day}–${e.day}`;
+}
