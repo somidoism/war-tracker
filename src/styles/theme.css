@@ -1,0 +1,181 @@
+:root {
+  color-scheme: dark;
+
+  /* Core obsidian & glass palette (VisionOS + Dynamic Island) */
+  --bg-obsidian: #050608;
+  --bg-elevated: rgba(24, 26, 32, 0.62);
+  --bg-elevated-strong: rgba(28, 30, 38, 0.78);
+  --bg-island: rgba(8, 9, 12, 0.86);
+  --bg-pill: rgba(255, 255, 255, 0.06);
+  --bg-pill-hover: rgba(255, 255, 255, 0.11);
+
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-subtle: rgba(255, 255, 255, 0.07);
+  --glass-border-strong: rgba(255, 255, 255, 0.18);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  --glass-shadow: 0 22px 54px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --text-primary: rgba(245, 246, 250, 0.96);
+  --text-secondary: rgba(220, 224, 236, 0.68);
+  --text-tertiary: rgba(200, 206, 224, 0.44);
+
+  /* Apple WatchOS vibrant accent tokens */
+  --accent-green: #30d158;
+  --accent-green-bright: #39d353;
+  --accent-amber: #ff9f0a;
+  --accent-cyan: #64d2ff;
+  --accent-yellow: #ffd60a;
+  --accent-purple: #bf5af2;
+  --accent-red: #ff453a;
+
+  /* GitHub-inspired consistency levels (5+ tasks = level 4 peak green) */
+  --level-0: rgba(255, 255, 255, 0.055);
+  --level-1: #0e4429;
+  --level-2: #006d32;
+  --level-3: #26a641;
+  --level-4: #39d353;
+
+  --radius-card: 24px;
+  --radius-sub: 16px;
+  --radius-pill: 999px;
+
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+input,
+textarea {
+  font-family: inherit;
+  user-select: text;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(48, 209, 88, 0.65);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle VisionOS spatial ambient backdrop */
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60% 50% at 14% 8%, rgba(48, 209, 88, 0.11) 0%, transparent 65%),
+    radial-gradient(50% 45% at 88% 12%, rgba(100, 210, 255, 0.08) 0%, transparent 65%),
+    radial-gradient(55% 50% at 75% 88%, rgba(191, 90, 242, 0.06) 0%, transparent 65%),
+    radial-gradient(60% 50% at 15% 92%, rgba(255, 159, 10, 0.04) 0%, transparent 65%),
+    linear-gradient(160deg, #0b0d12 0%, #050608 55%, #070a0e 100%);
+}
+
+.ambient-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 35%, transparent 100%);
+  opacity: 0.45;
+}
+
+.glass-card {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-card);
+  position: relative;
+}
+
+.island-surface {
+  background: var(--bg-island);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Thin translucent macOS-style internal scrollbar */
+.mac-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.mac-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mac-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mac-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.mac-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Consistency level swatches */
+.level-0 {
+  background-color: var(--level-0);
+  border: 1px solid rgba(255, 255, 255, 0.045);
+}
+
+.level-1 {
+  background-color: var(--level-1);
+  border: 1px solid rgba(57, 211, 83, 0.12);
+}
+
+.level-2 {
+  background-color: var(--level-2);
+  border: 1px solid rgba(57, 211, 83, 0.22);
+}
+
+.level-3 {
+  background-color: var(--level-3);
+  border: 1px solid rgba(57, 211, 83, 0.36);
+}
+
+.level-4 {
+  background-color: var(--level-4);
+  border: 1px solid rgba(158, 255, 174, 0.6);
+  box-shadow: 0 0 8px rgba(57, 211, 83, 0.52);
+}
