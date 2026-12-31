@@ -1666,146 +1666,249 @@
   box-shadow: 0 0 0 2px var(--tooltip-bg), 0 0 0 3.5px var(--text-primary);
 }
 
-/* ---------- RICE Tutorial Modal ---------- */
+/* ---------- Interactive RICE Tutorial Modal ---------- */
 .wm-tutorial-modal {
-  max-width: 600px;
-  gap: 16px;
+  max-width: 640px;
+  gap: 15px;
 }
 
 .wm-tutorial-lead {
-  margin: 4px 0 0;
-  font-size: 0.79rem;
+  margin: 5px 0 0;
+  font-size: 0.8rem;
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: 1.48;
 }
 
-.wm-tutorial-formula {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 11px 15px;
-  border-radius: 14px;
-  background: var(--tray-bg);
-  border: 1px solid var(--tray-border);
-  font-size: 0.82rem;
+.wm-tutorial-lead strong {
   color: var(--text-primary);
 }
 
-.wm-tutorial-grid {
+.wm-tut-playground {
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--tray-bg);
+  border: 1px solid var(--tray-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wm-tut-play-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wm-tut-note {
+  font-size: 0.69rem;
+  color: var(--text-tertiary);
+}
+
+.wm-tut-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wm-tut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wm-tut-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 170px;
+}
+
+.wm-tut-row-label strong {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.wm-tut-row-label span {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+
+.wm-tut-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wm-tut-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 66px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--glass-pill-border);
+  background: var(--row-bg);
+  color: var(--text-primary);
+  line-height: 1.15;
+  transition: background 0.16s var(--ease-apple), color 0.16s var(--ease-apple), transform 0.15s var(--ease-bounce);
+}
+
+.wm-tut-pill span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.wm-tut-pill small {
+  font-size: 0.6rem;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.wm-tut-pill:hover {
+  background: var(--row-bg-hover);
+  transform: translateY(-1px);
+}
+
+.wm-tut-pill.is-active {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-bg);
+}
+
+.wm-tut-pill.is-active small {
+  color: var(--primary-fg);
+  opacity: 0.75;
+}
+
+.wm-tut-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 11px;
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.wm-tut-result-math {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.wm-tut-verdict {
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: var(--peak-fg);
+}
+
+.wm-tut-compare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.wm-tutorial-card {
-  padding: 13px 14px;
+.wm-tut-compare-card {
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--tray-bg);
   border: 1px solid var(--tray-border);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
-.wm-tutorial-card-head {
+.wm-tut-compare-card.is-winner {
+  background: var(--row-done-bg);
+  border-color: var(--row-done-border);
+}
+
+.wm-tut-compare-top {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.wm-tutorial-letter {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--primary-bg);
-  color: var(--primary-fg);
-  font-size: 0.72rem;
-  font-weight: 800;
+.wm-tut-winner-tag {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--peak-fg);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
-.wm-tutorial-name {
-  font-size: 0.84rem;
+.wm-tut-muted-score {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--glass-pill);
+  border: 1px solid var(--glass-pill-border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.wm-tut-compare-title {
+  font-size: 0.83rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
-.wm-tutorial-icon {
-  margin-left: auto;
-  color: var(--text-tertiary);
-}
-
-.wm-tutorial-desc {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.45;
+.wm-tut-compare-meta {
+  font-size: 0.71rem;
   color: var(--text-secondary);
 }
 
-.wm-tutorial-scale {
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid var(--glass-hairline);
-  font-size: 0.7rem;
-  line-height: 1.4;
-  color: var(--text-tertiary);
-}
-
-.wm-tutorial-scale strong {
+.wm-tut-compare-meta strong {
   color: var(--text-primary);
 }
 
-.wm-tutorial-example {
-  padding: 13px 15px;
-  border-radius: 16px;
-  background: var(--tray-bg);
-  border: 1px solid var(--tray-border);
+.wm-tut-steps-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wm-tut-step {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.wm-tutorial-example-body {
-  margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.48;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: var(--tray-bg);
+  font-size: 0.72rem;
+  line-height: 1.38;
   color: var(--text-secondary);
 }
 
-.wm-tutorial-example-body strong {
+.wm-tut-step strong {
   color: var(--text-primary);
 }
 
-.wm-tutorial-calc {
+.wm-tut-step-num {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  font-size: 0.66rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.wm-tutorial-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.wm-tutorial-ol {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 0.77rem;
-  line-height: 1.48;
-  color: var(--text-secondary);
-}
-
-.wm-tutorial-ol strong {
-  color: var(--text-primary);
+  justify-content: center;
 }
 
 /* ---------- Vertical Monitor / Portrait Adaptation ---------- */

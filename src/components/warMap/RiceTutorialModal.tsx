@@ -1,13 +1,53 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Calculator, Clock, Flame, Target, Users, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Sparkles, X } from 'lucide-react';
+import { calculateRiceScore } from '../../utils/warMapDate';
 
 interface RiceTutorialModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+const REACH_PRESETS = [
+  { value: 50, label: '50', hint: 'Small' },
+  { value: 250, label: '250', hint: 'Medium' },
+  { value: 500, label: '500', hint: 'Big' },
+  { value: 1000, label: '1,000', hint: 'Huge' },
+] as const;
+
+const IMPACT_PRESETS = [
+  { value: 0.5, label: '0.5', hint: 'Tiny' },
+  { value: 1, label: '1', hint: 'Nice' },
+  { value: 2, label: '2', hint: 'Big' },
+  { value: 3, label: '3', hint: 'Massive' },
+] as const;
+
+const CONF_PRESETS = [
+  { value: 50, label: '50%', hint: 'Guess' },
+  { value: 80, label: '80%', hint: 'Pretty sure' },
+  { value: 100, label: '100%', hint: 'Certain' },
+] as const;
+
+const EFFORT_PRESETS = [
+  { value: 0.5, label: '0.5w', hint: 'Few days' },
+  { value: 1, label: '1w', hint: '1 week' },
+  { value: 2, label: '2w', hint: '2 weeks' },
+  { value: 4, label: '4w', hint: '1 month' },
+] as const;
+
+function getVerdict(score: number): string {
+  if (score >= 500) return 'Fast, high-reward win — do this FIRST.';
+  if (score >= 200) return 'Strong project — schedule it soon.';
+  if (score >= 80) return 'Decent idea — do it after faster wins.';
+  return 'High effort for the payoff — save for later or skip.';
+}
+
 export function RiceTutorialModal({ isOpen, onClose }: RiceTutorialModalProps) {
+  const [reach, setReach] = useState<number>(500);
+  const [impact, setImpact] = useState<number>(2);
+  const [confidence, setConfidence] = useState<number>(80);
+  const [effort, setEffort] = useState<number>(1);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -18,6 +58,8 @@ export function RiceTutorialModal({ isOpen, onClose }: RiceTutorialModalProps) {
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const liveScore = calculateRiceScore(reach, impact, confidence, effort);
 
   return createPortal(
     <div
@@ -33,10 +75,10 @@ export function RiceTutorialModal({ isOpen, onClose }: RiceTutorialModalProps) {
         <div className="modal-header">
           <div>
             <h2 id="rice-tutorial-title" className="modal-title">
-              How RICE Prioritization Works
+              RICE in 30 Seconds
             </h2>
             <p className="wm-tutorial-lead">
-              A simple scoring method so you stop guessing and always work on your highest-ROI project first.
+              Too many ideas, not enough time? RICE is a simple tie-breaker: put in 4 rough numbers per project, and <strong>the biggest score wins</strong>.
             </p>
           </div>
           <button
@@ -49,103 +91,155 @@ export function RiceTutorialModal({ isOpen, onClose }: RiceTutorialModalProps) {
           </button>
         </div>
 
-        <div className="wm-tutorial-formula">
-          <Calculator size={15} />
-          <span className="tabular">
-            <strong>RICE Score</strong> = (Reach × Impact × Confidence%) ÷ Effort
-          </span>
+        {/* Interactive Playground — click any pill to feel how the score reacts */}
+        <div className="wm-tut-playground">
+          <div className="wm-tut-play-head">
+            <span className="wm-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Sparkles size={11} />
+              Try Clicking Any Number
+            </span>
+            <span className="wm-tut-note">Scores aren&apos;t out of 100 — just compare projects against each other</span>
+          </div>
+
+          <div className="wm-tut-sliders">
+            <div className="wm-tut-row">
+              <div className="wm-tut-row-label">
+                <strong>R · Reach</strong>
+                <span>How many people / results it touches</span>
+              </div>
+              <div className="wm-tut-pills">
+                {REACH_PRESETS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={`wm-tut-pill tabular ${reach === p.value ? 'is-active' : ''}`}
+                    onClick={() => setReach(p.value)}
+                  >
+                    <span>{p.label}</span>
+                    <small>{p.hint}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="wm-tut-row">
+              <div className="wm-tut-row-label">
+                <strong>I · Impact</strong>
+                <span>How big the win feels if it works</span>
+              </div>
+              <div className="wm-tut-pills">
+                {IMPACT_PRESETS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={`wm-tut-pill tabular ${impact === p.value ? 'is-active' : ''}`}
+                    onClick={() => setImpact(p.value)}
+                  >
+                    <span>{p.label}</span>
+                    <small>{p.hint}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="wm-tut-row">
+              <div className="wm-tut-row-label">
+                <strong>C · Confidence</strong>
+                <span>How sure you are it&apos;ll actually work</span>
+              </div>
+              <div className="wm-tut-pills">
+                {CONF_PRESETS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={`wm-tut-pill tabular ${confidence === p.value ? 'is-active' : ''}`}
+                    onClick={() => setConfidence(p.value)}
+                  >
+                    <span>{p.label}</span>
+                    <small>{p.hint}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="wm-tut-row">
+              <div className="wm-tut-row-label">
+                <strong>E · Effort</strong>
+                <span>Weeks to finish (less time = bigger score!)</span>
+              </div>
+              <div className="wm-tut-pills">
+                {EFFORT_PRESETS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={`wm-tut-pill tabular ${effort === p.value ? 'is-active' : ''}`}
+                    onClick={() => setEffort(p.value)}
+                  >
+                    <span>{p.label}</span>
+                    <small>{p.hint}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="wm-tut-result">
+            <div className="wm-tut-result-math tabular">
+              <span>({reach.toLocaleString()} × {impact} × {confidence}%) ÷ {effort}w</span>
+              <ArrowRight size={13} />
+              <span className="wm-rice-score">{liveScore.toFixed(1)}</span>
+            </div>
+            <div className="wm-tut-verdict">{getVerdict(liveScore)}</div>
+          </div>
         </div>
 
-        <div className="wm-tutorial-grid">
-          <div className="wm-tutorial-card">
-            <div className="wm-tutorial-card-head">
-              <span className="wm-tutorial-letter">R</span>
-              <span className="wm-tutorial-name">Reach</span>
-              <Users size={13} className="wm-tutorial-icon" />
+        {/* Real Side-by-Side Comparison */}
+        <div className="wm-tut-compare">
+          <div className="wm-tut-compare-card is-winner">
+            <div className="wm-tut-compare-top">
+              <span className="wm-tut-winner-tag">
+                <CheckCircle2 size={12} />
+                Do First
+              </span>
+              <span className="wm-rice-score tabular">900.0</span>
             </div>
-            <p className="wm-tutorial-desc">
-              How many people, leads, or days this affects in a month or quarter.
-            </p>
-            <div className="wm-tutorial-scale">
-              Example: <strong>1,200</strong> visitors, <strong>50</strong> clients, or <strong>365</strong> days of your year.
-            </div>
-          </div>
-
-          <div className="wm-tutorial-card">
-            <div className="wm-tutorial-card-head">
-              <span className="wm-tutorial-letter">I</span>
-              <span className="wm-tutorial-name">Impact</span>
-              <Flame size={13} className="wm-tutorial-icon" />
-            </div>
-            <p className="wm-tutorial-desc">
-              How big the win is when it hits. Pick a simple multiplier:
-            </p>
-            <div className="wm-tutorial-scale tabular">
-              <strong>3</strong> Massive · <strong>2</strong> High · <strong>1</strong> Medium · <strong>0.5</strong> Low · <strong>0.25</strong> Tiny
+            <div className="wm-tut-compare-title">Quick High-Impact Win</div>
+            <div className="wm-tut-compare-meta tabular">
+              Reach 500 · Impact 2 · 90% sure · <strong>1 week</strong>
             </div>
           </div>
 
-          <div className="wm-tutorial-card">
-            <div className="wm-tutorial-card-head">
-              <span className="wm-tutorial-letter">C</span>
-              <span className="wm-tutorial-name">Confidence %</span>
-              <Target size={13} className="wm-tutorial-icon" />
+          <div className="wm-tut-compare-card">
+            <div className="wm-tut-compare-top">
+              <span className="wm-eyebrow">Do Later</span>
+              <span className="wm-tut-muted-score tabular">150.0</span>
             </div>
-            <p className="wm-tutorial-desc">
-              How sure you are your estimates are real — keeps wild guesses honest.
-            </p>
-            <div className="wm-tutorial-scale tabular">
-              <strong>100%</strong> Proven · <strong>80%</strong> High · <strong>50%</strong> Gut bet
-            </div>
-          </div>
-
-          <div className="wm-tutorial-card">
-            <div className="wm-tutorial-card-head">
-              <span className="wm-tutorial-letter">E</span>
-              <span className="wm-tutorial-name">Effort</span>
-              <Clock size={13} className="wm-tutorial-icon" />
-            </div>
-            <p className="wm-tutorial-desc">
-              How many weeks (or work blocks) it takes to ship. Smaller effort = bigger score.
-            </p>
-            <div className="wm-tutorial-scale tabular">
-              <strong>0.5</strong> Few days · <strong>1</strong> Week · <strong>4</strong> One month
+            <div className="wm-tut-compare-title">Massive 2-Month Overhaul</div>
+            <div className="wm-tut-compare-meta tabular">
+              Reach 500 · Impact 3 · 80% sure · <strong>8 weeks</strong>
             </div>
           </div>
         </div>
 
-        <div className="wm-tutorial-example">
-          <span className="wm-eyebrow">Quick Example</span>
-          <p className="wm-tutorial-example-body tabular">
-            Launching a landing page touches <strong>1,200</strong> people (Reach), has{' '}
-            <strong>3</strong> Massive impact, you&apos;re <strong>90%</strong> confident, and it
-            takes <strong>4</strong> weeks (Effort):
-          </p>
-          <div className="wm-tutorial-calc tabular">
-            <span>(1,200 × 3 × 0.90) ÷ 4</span>
-            <ArrowRight size={13} />
-            <span className="wm-rice-score">810.0</span>
+        {/* Dead-simple 3-step guide */}
+        <div className="wm-tut-steps-bar">
+          <div className="wm-tut-step">
+            <span className="wm-tut-step-num">1</span>
+            <span>Add your projects &amp; rough numbers</span>
           </div>
-        </div>
-
-        <div className="wm-tutorial-steps">
-          <span className="wm-eyebrow">How to Use It Here</span>
-          <ol className="wm-tutorial-ol">
-            <li>
-              <strong>Dump your ideas:</strong> Click <strong>+ Add Project</strong> and fill in Reach, Impact, Conf %, and Effort.
-            </li>
-            <li>
-              <strong>Rank them:</strong> Click <strong>Sort by RICE ↓</strong> — the highest score goes to the top as your #1 priority.
-            </li>
-            <li>
-              <strong>Lock it onto your year:</strong> Pick a <strong>Start</strong> &amp; <strong>Finish</strong> date, then click <strong>Map →</strong> to paint it straight onto your Annual War Map.
-            </li>
-          </ol>
+          <div className="wm-tut-step">
+            <span className="wm-tut-step-num">2</span>
+            <span>Click <strong>Sort by RICE ↓</strong> (#1 jumps to top)</span>
+          </div>
+          <div className="wm-tut-step">
+            <span className="wm-tut-step-num">3</span>
+            <span>Pick dates &amp; click <strong>Map →</strong> to schedule it</span>
+          </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button type="button" className="wm-pill-btn is-primary" onClick={onClose}>
-            Got it
+            Got it, let&apos;s prioritize
           </button>
         </div>
       </div>
