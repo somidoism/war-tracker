@@ -58,35 +58,33 @@ export function ObjectivesView({
   };
 
   return (
-    <>
-      <section className="glass-card wm-annual-obj-card" aria-label={`${year} Annual Objectives`}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <h2 className="wm-rice-title">{year} Annual Objectives</h2>
-            <span className="wm-rice-sub">
+    <section className="glass-card wm-objectives-sheet apple-scroll" aria-label={`${year} Objectives and Quarterly Reviews`}>
+      <div className="wm-annual-obj-band">
+        <div className="wm-sheet-header">
+          <div className="wm-sheet-title-group">
+            <h2 className="wm-sheet-title tabular">{year} Annual Objectives</h2>
+            <span className="wm-sheet-sub tabular">
               {yearData.annualObjectives.filter((o) => o.completed).length} of {yearData.annualObjectives.length} completed
             </span>
           </div>
-          <form className="wm-inline-form" style={{ minWidth: 280 }} onSubmit={handleAnnualSubmit}>
+          <form className="wm-quiet-add" style={{ minWidth: 270 }} onSubmit={handleAnnualSubmit}>
             <input
-              className="wm-inline-input"
               placeholder="Add annual objective..."
               value={annualDraft}
               onChange={(e) => setAnnualDraft(e.target.value)}
             />
-            <button type="submit" className="wm-btn is-primary" disabled={!annualDraft.trim()}>
-              <Plus size={13} />
-              <span>Add</span>
+            <button type="submit" className="wm-icon-btn" aria-label="Add annual objective" disabled={!annualDraft.trim()}>
+              <Plus size={14} />
             </button>
           </form>
         </div>
 
         <div className="wm-obj-grid-2">
           {yearData.annualObjectives.map((obj) => (
-            <div key={obj.id} className={`wm-obj-item ${obj.completed ? 'is-done' : ''}`}>
+            <div key={obj.id} className={`wm-check-row ${obj.completed ? 'is-done' : ''}`}>
               <button
                 type="button"
-                className={`wm-check ${obj.completed ? 'is-checked' : ''}`}
+                className={`wm-circle-check ${obj.completed ? 'is-checked' : ''}`}
                 aria-label={obj.completed ? 'Mark incomplete' : 'Mark complete'}
                 onClick={() => onToggleAnnualObjective(obj.id)}
               >
@@ -113,7 +111,7 @@ export function ObjectivesView({
                 />
               ) : (
                 <span
-                  className="wm-obj-text"
+                  className="wm-check-text"
                   onClick={() => {
                     setEditingId(obj.id);
                     setEditDraft(obj.text);
@@ -124,7 +122,7 @@ export function ObjectivesView({
               )}
               <button
                 type="button"
-                className="wm-icon-btn is-danger"
+                className="wm-icon-btn is-danger wm-row-del"
                 aria-label="Delete annual objective"
                 onClick={() => onDeleteAnnualObjective(obj.id)}
               >
@@ -133,15 +131,15 @@ export function ObjectivesView({
             </div>
           ))}
         </div>
-      </section>
+      </div>
 
-      <div className="wm-quarters-obj-grid" aria-label="Quarterly Objectives and Reflections">
+      <div className="wm-quarters-obj-grid">
         {QUARTERS.map((q) => {
           const plan = yearData.quarters[q.key];
           return (
-            <section key={q.key} className="glass-card wm-q-obj-card">
+            <div key={q.key} className="wm-q-col">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span className="wm-quarter-code">{q.key} · {q.rangeLabel}</span>
+                <span className="wm-quarter-code">{q.key}</span>
                 <div className="wm-q-months">
                   {q.months.map((m) => (
                     <button
@@ -159,19 +157,18 @@ export function ObjectivesView({
 
               <input
                 className="wm-q-theme-input"
-                placeholder={`${q.key} focus theme...`}
+                placeholder={`${q.key} theme...`}
                 value={plan.theme}
                 aria-label={`${q.key} theme`}
                 onChange={(e) => onUpdateQuarterMeta(q.key, { theme: e.target.value })}
               />
 
-              <div className="wm-obj-list">
-                <span className="wm-section-label">Objectives</span>
+              <div className="wm-checklist">
                 {plan.objectives.map((obj) => (
-                  <div key={obj.id} className={`wm-obj-item ${obj.completed ? 'is-done' : ''}`}>
+                  <div key={obj.id} className={`wm-check-row ${obj.completed ? 'is-done' : ''}`}>
                     <button
                       type="button"
-                      className={`wm-check ${obj.completed ? 'is-checked' : ''}`}
+                      className={`wm-circle-check ${obj.completed ? 'is-checked' : ''}`}
                       aria-label={obj.completed ? 'Mark incomplete' : 'Mark complete'}
                       onClick={() => onToggleQuarterObjective(q.key, obj.id)}
                     >
@@ -198,7 +195,7 @@ export function ObjectivesView({
                       />
                     ) : (
                       <span
-                        className="wm-obj-text"
+                        className="wm-check-text"
                         onClick={() => {
                           setEditingId(obj.id);
                           setEditDraft(obj.text);
@@ -209,7 +206,7 @@ export function ObjectivesView({
                     )}
                     <button
                       type="button"
-                      className="wm-icon-btn is-danger"
+                      className="wm-icon-btn is-danger wm-row-del"
                       aria-label="Delete objective"
                       onClick={() => onDeleteQuarterObjective(q.key, obj.id)}
                     >
@@ -217,9 +214,9 @@ export function ObjectivesView({
                     </button>
                   </div>
                 ))}
-                <form className="wm-inline-form" onSubmit={(e) => handleQuarterSubmit(e, q.key)}>
+
+                <form className="wm-quiet-add" style={{ marginTop: 4 }} onSubmit={(e) => handleQuarterSubmit(e, q.key)}>
                   <input
-                    className="wm-inline-input"
                     placeholder={`Add ${q.key} objective...`}
                     value={quarterDrafts[q.key]}
                     onChange={(e) =>
@@ -228,17 +225,17 @@ export function ObjectivesView({
                   />
                   <button
                     type="submit"
-                    className="wm-btn"
-                    style={{ height: 30, padding: '0 9px' }}
+                    className="wm-icon-btn"
+                    aria-label={`Add ${q.key} objective`}
                     disabled={!quarterDrafts[q.key].trim()}
                   >
-                    <Plus size={12} />
+                    <Plus size={13} />
                   </button>
                 </form>
               </div>
 
               <div className="wm-reflection-box">
-                <span className="wm-section-label">Reflection & Review</span>
+                <span className="wm-eyebrow">Reflection & Review</span>
                 <textarea
                   className="wm-reflection-textarea"
                   placeholder={`What worked in ${q.key}? What should change?`}
@@ -246,10 +243,10 @@ export function ObjectivesView({
                   onChange={(e) => onUpdateQuarterMeta(q.key, { reflection: e.target.value })}
                 />
               </div>
-            </section>
+            </div>
           );
         })}
       </div>
-    </>
+    </section>
   );
 }

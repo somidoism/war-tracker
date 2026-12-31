@@ -1,104 +1,88 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarPlus, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, Trash2 } from 'lucide-react';
 import type { RiceProject } from '../../types/warMap';
 import { calculateRiceScore } from '../../utils/warMapDate';
 
 interface RicePrioritizationViewProps {
   year: number;
   projects: RiceProject[];
-  onAddProject: () => void;
+  toast: { ok: boolean; message: string } | null;
   onUpdateProject: (projectId: string, patch: Partial<Omit<RiceProject, 'id'>>) => void;
   onDeleteProject: (projectId: string) => void;
-  onSortByScore: (direction: 'desc' | 'asc') => void;
   onMoveProject: (projectId: string, delta: -1 | 1) => void;
-  onAssignToMap: (projectId: string) => { ok: boolean; message: string };
+  onAssignToMap: (projectId: string) => void;
 }
 
 export function RicePrioritizationView({
   year,
   projects,
-  onAddProject,
+  toast,
   onUpdateProject,
   onDeleteProject,
-  onSortByScore,
   onMoveProject,
   onAssignToMap,
 }: RicePrioritizationViewProps) {
-  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [toast, setToast] = useState<{ ok: boolean; message: string } | null>(null);
-
-  const handleSort = () => {
-    onSortByScore(sortDir);
-    setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-  };
+  const [recentlyMappedId, setRecentlyMappedId] = useState<string | null>(null);
 
   const handleAssign = (projectId: string) => {
-    const res = onAssignToMap(projectId);
-    setToast(res);
+    onAssignToMap(projectId);
+    setRecentlyMappedId(projectId);
     window.setTimeout(() => {
-      setToast((curr) => (curr === res ? null : curr));
-    }, 3200);
+      setRecentlyMappedId((curr) => (curr === projectId ? null : curr));
+    }, 2000);
   };
 
   return (
-    <section className="glass-card wm-rice-card" aria-label={`RICE Project Prioritization for ${year}`}>
-      <div className="wm-rice-head">
-        <div>
-          <h2 className="wm-rice-title">RICE Project Prioritization</h2>
-          <div className="wm-rice-sub">
-            Formula: <span className="tabular">RICE = (Reach × Impact × Confidence%) / Effort</span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-          {toast && (
+    <section className="glass-card wm-rice-sheet" aria-label={`RICE Project Prioritization for ${year}`}>
+      <div className="wm-sheet-header">
+        <div className="wm-sheet-title-group">
+          <h2 className="wm-sheet-title">RICE Project Prioritization</h2>
+          {toast ? (
             <span className={`wm-rice-toast ${toast.ok ? '' : 'is-error'}`}>
               {toast.message}
             </span>
+          ) : (
+            <span className="wm-sheet-sub tabular">
+              {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+            </span>
           )}
-          <button type="button" className="wm-btn" onClick={handleSort}>
-            <ArrowUpDown size={12} />
-            <span>Sort by RICE {sortDir === 'desc' ? '↓' : '↑'}</span>
-          </button>
-          <button type="button" className="wm-btn is-primary" onClick={onAddProject}>
-            <Plus size={13} />
-            <span>Add Project</span>
-          </button>
         </div>
+        <span className="wm-sheet-hint tabular">(Reach × Impact × Confidence%) / Effort</span>
       </div>
 
       <div className="wm-rice-table-wrap apple-scroll">
         <table className="wm-rice-table">
           <thead>
             <tr>
-              <th style={{ width: 68 }}>#</th>
-              <th>Project Name</th>
-              <th style={{ width: 84, textAlign: 'right' }}>Reach</th>
-              <th style={{ width: 84, textAlign: 'right' }}>Impact</th>
-              <th style={{ width: 84, textAlign: 'right' }}>Conf %</th>
-              <th style={{ width: 84, textAlign: 'right' }}>Effort</th>
-              <th style={{ width: 84, textAlign: 'center' }}>RICE</th>
-              <th style={{ width: 136 }}>Start Date</th>
-              <th style={{ width: 136 }}>Finish Date</th>
-              <th style={{ width: 158 }}>Annual Map</th>
+              <th style={{ width: 64 }}>#</th>
+              <th>Project</th>
+              <th style={{ width: 88, textAlign: 'right' }}>Reach</th>
+              <th style={{ width: 88, textAlign: 'right' }}>Impact</th>
+              <th style={{ width: 88, textAlign: 'right' }}>Conf %</th>
+              <th style={{ width: 88, textAlign: 'right' }}>Effort</th>
+              <th style={{ width: 92, textAlign: 'center' }}>Score</th>
+              <th style={{ width: 136 }}>Start</th>
+              <th style={{ width: 136 }}>Finish</th>
+              <th style={{ width: 136 }}>Map</th>
             </tr>
           </thead>
           <tbody>
             {projects.length === 0 ? (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', padding: 28, color: 'var(--text-secondary)' }}>
-                  No projects yet. Click <strong>+ Add Project</strong> to score and prioritize your roadmap.
+                <td colSpan={10} style={{ textAlign: 'center', padding: 36, color: 'var(--text-secondary)' }}>
+                  No projects yet. Click <strong>+ Add Project</strong> above to prioritize your roadmap.
                 </td>
               </tr>
             ) : (
               projects.map((p, idx) => {
                 const score = calculateRiceScore(p.reach, p.impact, p.confidence, p.effort);
+                const isMappedFeedback = recentlyMappedId === p.id;
                 return (
                   <tr key={p.id}>
                     <td>
                       <div className="wm-rice-rank tabular">
                         <span>{p.priorityOrder}</span>
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="wm-rank-arrows">
                           <button
                             type="button"
                             className="wm-icon-btn"
@@ -123,15 +107,19 @@ export function RicePrioritizationView({
                       </div>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <input
-                          type="color"
-                          className="wm-color-input"
-                          value={p.color}
-                          title="Project color on Annual War Map"
-                          aria-label={`${p.name} color`}
-                          onChange={(e) => onUpdateProject(p.id, { color: e.target.value })}
-                        />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span
+                          className="wm-color-dot-wrap"
+                          style={{ backgroundColor: p.color }}
+                          title="Change project color"
+                        >
+                          <input
+                            type="color"
+                            value={p.color}
+                            aria-label={`${p.name} color`}
+                            onChange={(e) => onUpdateProject(p.id, { color: e.target.value })}
+                          />
+                        </span>
                         <input
                           className="wm-rice-input"
                           style={{ fontWeight: 600 }}
@@ -208,19 +196,27 @@ export function RicePrioritizationView({
                       />
                     </td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <button
                           type="button"
-                          className="wm-btn"
-                          style={{ height: 26, padding: '0 9px', fontSize: '0.68rem' }}
+                          className={`wm-map-chip ${isMappedFeedback ? 'is-mapped' : ''}`}
                           onClick={() => handleAssign(p.id)}
                         >
-                          <CalendarPlus size={11} />
-                          <span>Assign to Map</span>
+                          {isMappedFeedback ? (
+                            <>
+                              <Check size={12} strokeWidth={2.6} />
+                              <span>Mapped</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Map</span>
+                              <ArrowRight size={11} />
+                            </>
+                          )}
                         </button>
                         <button
                           type="button"
-                          className="wm-icon-btn is-danger"
+                          className="wm-icon-btn is-danger wm-rice-del"
                           aria-label={`Delete ${p.name}`}
                           onClick={() => onDeleteProject(p.id)}
                         >

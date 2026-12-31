@@ -9,23 +9,23 @@ import type {
 import { expandDateRange, formatMonthKey } from '../utils/warMapDate';
 
 export const WAR_MAP_PALETTE = [
-  '#2563eb', // Royal Blue
-  '#216e39', // Deep Emerald
-  '#d97706', // Amber Gold
-  '#7c3aed', // Violet
-  '#db2777', // Rose
-  '#0891b2', // Cyan Teal
-  '#dc2626', // Crimson
-  '#475569', // Slate
+  '#0a84ff', // Apple Blue
+  '#28a745', // Crisp Emerald
+  '#f59e0b', // Warm Amber
+  '#8b5cf6', // Soft Iris
+  '#ec4899', // Vivid Rose
+  '#06b6d4', // Luminous Teal
+  '#ef4444', // Coral Red
+  '#64748b', // Cool Slate
 ] as const;
 
 export const DEFAULT_LEGEND: LegendCategory[] = [
-  { id: 'cat-launch', name: 'Product Launch', color: '#2563eb', description: 'Major ship windows & releases' },
-  { id: 'cat-deep', name: 'Deep Work Sprint', color: '#216e39', description: 'Protected build & research blocks' },
-  { id: 'cat-rev', name: 'Revenue Push', color: '#d97706', description: 'Sales, pricing, outbound & closing' },
-  { id: 'cat-reset', name: 'Vacation / Reset', color: '#7c3aed', description: 'Travel, rest & recharge blocks' },
-  { id: 'cat-content', name: 'Content Engine', color: '#db2777', description: 'Essays, demos & audience growth' },
-  { id: 'cat-health', name: 'Health / Protocol', color: '#0891b2', description: 'Training blocks & physical resets' },
+  { id: 'cat-launch', name: 'Product Launch', color: '#0a84ff', description: 'Major ship windows & releases' },
+  { id: 'cat-deep', name: 'Deep Work Sprint', color: '#28a745', description: 'Protected build & research blocks' },
+  { id: 'cat-rev', name: 'Revenue Push', color: '#f59e0b', description: 'Sales, pricing, outbound & closing' },
+  { id: 'cat-reset', name: 'Vacation / Reset', color: '#8b5cf6', description: 'Travel, rest & recharge blocks' },
+  { id: 'cat-content', name: 'Content Engine', color: '#ec4899', description: 'Essays, demos & audience growth' },
+  { id: 'cat-health', name: 'Health / Protocol', color: '#06b6d4', description: 'Training blocks & physical resets' },
 ];
 
 export function createEmptyYearData(year: number): WarMapYearData {
@@ -161,7 +161,7 @@ export function createWarMapMockState(): WarMapState {
       confidence: 90,
       effort: 4,
       priorityOrder: 1,
-      color: '#2563eb',
+      color: '#0a84ff',
       categoryId: 'cat-launch',
       startDate: '2027-01-04',
       finishDate: '2027-01-22',
@@ -174,7 +174,7 @@ export function createWarMapMockState(): WarMapState {
       confidence: 85,
       effort: 2,
       priorityOrder: 2,
-      color: '#216e39',
+      color: '#28a745',
       categoryId: 'cat-deep',
       startDate: '2027-02-01',
       finishDate: '2027-02-12',
@@ -187,7 +187,7 @@ export function createWarMapMockState(): WarMapState {
       confidence: 80,
       effort: 2.5,
       priorityOrder: 3,
-      color: '#d97706',
+      color: '#f59e0b',
       categoryId: 'cat-rev',
       startDate: '2027-03-08',
       finishDate: '2027-03-19',
@@ -200,7 +200,7 @@ export function createWarMapMockState(): WarMapState {
       confidence: 90,
       effort: 3,
       priorityOrder: 4,
-      color: '#db2777',
+      color: '#ec4899',
       categoryId: 'cat-content',
       startDate: '2027-02-18',
       finishDate: '2027-02-24',
@@ -213,7 +213,7 @@ export function createWarMapMockState(): WarMapState {
       confidence: 95,
       effort: 3,
       priorityOrder: 5,
-      color: '#0891b2',
+      color: '#06b6d4',
       categoryId: 'cat-health',
       startDate: '2027-05-03',
       finishDate: '2027-05-14',

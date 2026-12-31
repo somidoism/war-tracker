@@ -7,7 +7,6 @@ import {
   buildMonthMatrix,
   formatMonthKey,
   formatShortRange,
-  getDaysInMonth,
   getMonthCommitmentRanges,
   getQuarterForMonth,
 } from '../../utils/warMapDate';
@@ -63,7 +62,6 @@ export function MonthlyWarMapView({
   const monthKey = formatMonthKey(year, month);
   const monthObjectives = yearData.monthlyObjectives[monthKey] ?? [];
   const quarterKey = getQuarterForMonth(month);
-  const totalDays = getDaysInMonth(year, month);
 
   const legendMap = useMemo(() => {
     const m = new Map<string, LegendCategory>();
@@ -114,38 +112,33 @@ export function MonthlyWarMapView({
   };
 
   return (
-    <div className="wm-monthly-split">
-      <aside className="glass-card wm-monthly-sidebar" aria-label="Monthly objectives and commitments">
-        <div className="wm-monthly-title-block">
-          <h2 className="wm-monthly-title">
-            {MONTH_NAMES[month - 1]} {year}
-          </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+    <section className="glass-card wm-monthly-sheet" aria-label={`${MONTH_NAMES[month - 1]} ${year} War Map`}>
+      <aside className="wm-monthly-rail apple-scroll" aria-label="Monthly objectives and commitments">
+        <div className="wm-monthly-head">
+          <div>
+            <h2 className="wm-monthly-title">{MONTH_NAMES[month - 1]}</h2>
+            <div className="wm-monthly-meta tabular">
+              {quarterKey} · {year}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <button type="button" className="wm-icon-btn" aria-label="Previous month" onClick={handlePrevMonth}>
-              <ChevronLeft size={15} />
+              <ChevronLeft size={16} />
             </button>
             <button type="button" className="wm-icon-btn" aria-label="Next month" onClick={handleNextMonth}>
-              <ChevronRight size={15} />
+              <ChevronRight size={16} />
             </button>
           </div>
         </div>
 
-        <div className="wm-meta tabular" style={{ marginTop: -8 }}>
-          <span>{quarterKey}</span>
-          <span>·</span>
-          <span>{totalDays} days</span>
-          <span>·</span>
-          <span>{monthObjectives.filter((o) => o.completed).length}/{monthObjectives.length} objectives</span>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="wm-section-label">Primary Objectives</span>
-          <div className="wm-obj-list">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span className="wm-eyebrow">Primary Objectives</span>
+          <div className="wm-checklist">
             {monthObjectives.map((obj) => (
-              <div key={obj.id} className={`wm-obj-item ${obj.completed ? 'is-done' : ''}`}>
+              <div key={obj.id} className={`wm-check-row ${obj.completed ? 'is-done' : ''}`}>
                 <button
                   type="button"
-                  className={`wm-check ${obj.completed ? 'is-checked' : ''}`}
+                  className={`wm-circle-check ${obj.completed ? 'is-checked' : ''}`}
                   aria-label={obj.completed ? 'Mark incomplete' : 'Mark complete'}
                   onClick={() => onToggleMonthlyObjective(monthKey, obj.id)}
                 >
@@ -172,7 +165,7 @@ export function MonthlyWarMapView({
                   />
                 ) : (
                   <span
-                    className="wm-obj-text"
+                    className="wm-check-text"
                     title="Click to edit objective"
                     onClick={() => {
                       setEditingObjId(obj.id);
@@ -184,7 +177,7 @@ export function MonthlyWarMapView({
                 )}
                 <button
                   type="button"
-                  className="wm-icon-btn is-danger"
+                  className="wm-icon-btn is-danger wm-row-del"
                   aria-label="Delete objective"
                   onClick={() => onDeleteMonthlyObjective(monthKey, obj.id)}
                 >
@@ -194,24 +187,28 @@ export function MonthlyWarMapView({
             ))}
           </div>
 
-          <form className="wm-inline-form" onSubmit={handleAddObjSubmit}>
+          <form className="wm-quiet-add" onSubmit={handleAddObjSubmit}>
             <input
-              className="wm-inline-input"
-              placeholder="Add monthly objective..."
+              placeholder="Add objective..."
               value={newObjText}
               onChange={(e) => setNewObjText(e.target.value)}
             />
-            <button type="submit" className="wm-btn is-primary" style={{ height: 30, padding: '0 10px' }} disabled={!newObjText.trim()}>
-              <Plus size={13} />
+            <button
+              type="submit"
+              className="wm-icon-btn"
+              aria-label="Add monthly objective"
+              disabled={!newObjText.trim()}
+            >
+              <Plus size={14} />
             </button>
           </form>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 4 }}>
-          <span className="wm-section-label">Annual Commitments</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <span className="wm-eyebrow">Commitments</span>
           {commitmentRanges.length === 0 ? (
-            <div className="wm-meta" style={{ opacity: 0.8 }}>
-              No annual color blocks painted in {MONTH_NAMES[month - 1]}.
+            <div className="wm-sheet-hint">
+              No blocks painted for {MONTH_NAMES[month - 1]} yet.
             </div>
           ) : (
             commitmentRanges.map((r, i) => {
@@ -220,13 +217,13 @@ export function MonthlyWarMapView({
               return (
                 <div
                   key={`${r.categoryId}-${r.startKey}-${i}`}
-                  className="wm-commitment-card"
-                  style={{ borderLeftColor: cat.color }}
+                  className="wm-commitment-pill"
                 >
+                  <span className="wm-commitment-dot" style={{ backgroundColor: cat.color }} />
                   <div style={{ minWidth: 0 }}>
                     <div className="wm-commitment-name">{cat.name}</div>
                     <div className="wm-commitment-range tabular">
-                      {formatShortRange(r.startKey, r.endKey)} ({r.dayCount}d)
+                      {formatShortRange(r.startKey, r.endKey)} · {r.dayCount}d
                     </div>
                   </div>
                 </div>
@@ -236,7 +233,7 @@ export function MonthlyWarMapView({
         </div>
       </aside>
 
-      <section className="glass-card wm-calendar-card" aria-label={`${MONTH_NAMES[month - 1]} ${year} calendar`}>
+      <div className="wm-cal-canvas">
         <div className="wm-cal-weekdays">
           {WEEKDAY_LABELS_SHORT.map((wd) => (
             <div key={wd} className="wm-cal-weekday">
@@ -261,6 +258,11 @@ export function MonthlyWarMapView({
               <div
                 key={dateKey}
                 className={`wm-cal-cell ${isToday ? 'is-today' : ''} ${isPast ? 'is-past' : ''}`}
+                style={
+                  cat && !isToday
+                    ? { backgroundColor: `${cat.color}0d` }
+                    : undefined
+                }
               >
                 {cat && (
                   <div
@@ -271,10 +273,9 @@ export function MonthlyWarMapView({
                 )}
 
                 <div className="wm-cal-day-head">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <span className="wm-cal-day-num tabular">{dayNum}</span>
-                    {isToday && <span className="wm-today-pill">TODAY</span>}
-                  </div>
+                  <span className={`wm-day-num-badge tabular ${isToday ? 'is-today' : ''}`}>
+                    {dayNum}
+                  </span>
                   <button
                     type="button"
                     className="wm-action-add-btn"
@@ -294,12 +295,12 @@ export function MonthlyWarMapView({
                     <div key={item.id} className={`wm-action-item ${item.completed ? 'is-done' : ''}`}>
                       <button
                         type="button"
-                        className={`wm-check ${item.completed ? 'is-checked' : ''}`}
-                        style={{ width: 13, height: 13, marginTop: 1 }}
+                        className={`wm-circle-check ${item.completed ? 'is-checked' : ''}`}
+                        style={{ width: 14, height: 14, marginTop: 1.5 }}
                         aria-label={item.completed ? 'Mark action incomplete' : 'Mark action complete'}
                         onClick={() => onToggleActionItem(item.id)}
                       >
-                        {item.completed && <Check size={9} strokeWidth={3} />}
+                        {item.completed && <Check size={8.5} strokeWidth={3} />}
                       </button>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -401,7 +402,7 @@ export function MonthlyWarMapView({
             );
           })}
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
