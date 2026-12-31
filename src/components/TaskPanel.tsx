@@ -297,6 +297,11 @@ export const TaskPanel = memo(function TaskPanel({
                           Inbox
                         </span>
                       )}
+                      {task.source === 'warmap' && (
+                        <span className="inbox-tag" title="Synced from War Map Monthly">
+                          War Map
+                        </span>
+                      )}
                     </>
                   )}
                 </div>

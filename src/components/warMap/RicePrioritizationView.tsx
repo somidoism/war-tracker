@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, Trash2 } from 'lucide-react';
 import type { RiceProject } from '../../types/warMap';
 import { calculateRiceScore } from '../../utils/warMapDate';
+import { AppleColorPopover } from './AppleColorPopover';
+import { AppleDatePicker } from './AppleDatePicker';
+import { RiceTutorialModal } from './RiceTutorialModal';
 
 interface RicePrioritizationViewProps {
   year: number;
+  todayKey: string;
   projects: RiceProject[];
   toast: { ok: boolean; message: string } | null;
   onUpdateProject: (projectId: string, patch: Partial<Omit<RiceProject, 'id'>>) => void;
@@ -15,6 +19,7 @@ interface RicePrioritizationViewProps {
 
 export function RicePrioritizationView({
   year,
+  todayKey,
   projects,
   toast,
   onUpdateProject,
@@ -23,6 +28,7 @@ export function RicePrioritizationView({
   onAssignToMap,
 }: RicePrioritizationViewProps) {
   const [recentlyMappedId, setRecentlyMappedId] = useState<string | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   const handleAssign = (projectId: string) => {
     onAssignToMap(projectId);
@@ -56,14 +62,14 @@ export function RicePrioritizationView({
             <tr>
               <th style={{ width: 64 }}>#</th>
               <th>Project</th>
-              <th style={{ width: 88, textAlign: 'right' }}>Reach</th>
-              <th style={{ width: 88, textAlign: 'right' }}>Impact</th>
-              <th style={{ width: 88, textAlign: 'right' }}>Conf %</th>
-              <th style={{ width: 88, textAlign: 'right' }}>Effort</th>
-              <th style={{ width: 92, textAlign: 'center' }}>Score</th>
-              <th style={{ width: 136 }}>Start</th>
-              <th style={{ width: 136 }}>Finish</th>
-              <th style={{ width: 136 }}>Map</th>
+              <th style={{ width: 84, textAlign: 'right' }}>Reach</th>
+              <th style={{ width: 84, textAlign: 'right' }}>Impact</th>
+              <th style={{ width: 84, textAlign: 'right' }}>Conf %</th>
+              <th style={{ width: 84, textAlign: 'right' }}>Effort</th>
+              <th style={{ width: 88, textAlign: 'center' }}>Score</th>
+              <th style={{ width: 138 }}>Start</th>
+              <th style={{ width: 138 }}>Finish</th>
+              <th style={{ width: 132 }}>Map</th>
             </tr>
           </thead>
           <tbody>
@@ -108,18 +114,11 @@ export function RicePrioritizationView({
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span
-                          className="wm-color-dot-wrap"
-                          style={{ backgroundColor: p.color }}
-                          title="Change project color"
-                        >
-                          <input
-                            type="color"
-                            value={p.color}
-                            aria-label={`${p.name} color`}
-                            onChange={(e) => onUpdateProject(p.id, { color: e.target.value })}
-                          />
-                        </span>
+                        <AppleColorPopover
+                          value={p.color}
+                          ariaLabel={`${p.name} color`}
+                          onChange={(color) => onUpdateProject(p.id, { color })}
+                        />
                         <input
                           className="wm-rice-input"
                           style={{ fontWeight: 600 }}
@@ -178,21 +177,21 @@ export function RicePrioritizationView({
                       <span className="wm-rice-score tabular">{score.toFixed(1)}</span>
                     </td>
                     <td>
-                      <input
-                        type="date"
-                        className="wm-rice-input is-date"
+                      <AppleDatePicker
                         value={p.startDate}
-                        aria-label="Start date"
-                        onChange={(e) => onUpdateProject(p.id, { startDate: e.target.value })}
+                        todayKey={todayKey}
+                        placeholder="Start date"
+                        ariaLabel={`${p.name} start date`}
+                        onChange={(startDate) => onUpdateProject(p.id, { startDate })}
                       />
                     </td>
                     <td>
-                      <input
-                        type="date"
-                        className="wm-rice-input is-date"
+                      <AppleDatePicker
                         value={p.finishDate}
-                        aria-label="Finish date"
-                        onChange={(e) => onUpdateProject(p.id, { finishDate: e.target.value })}
+                        todayKey={todayKey}
+                        placeholder="Finish date"
+                        ariaLabel={`${p.name} finish date`}
+                        onChange={(finishDate) => onUpdateProject(p.id, { finishDate })}
                       />
                     </td>
                     <td>
@@ -231,6 +230,22 @@ export function RicePrioritizationView({
           </tbody>
         </table>
       </div>
+
+      <div className="wm-rice-footer">
+        <span className="wm-sheet-hint">
+          Higher RICE score = higher priority. Click <strong>Map →</strong> to place a project onto your Annual War Map.
+        </span>
+        <button
+          type="button"
+          className="wm-pill-btn is-compact"
+          onClick={() => setTutorialOpen(true)}
+        >
+          <BookOpen size={12} />
+          <span>How RICE Works · Tutorial</span>
+        </button>
+      </div>
+
+      <RiceTutorialModal isOpen={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </section>
   );
 }

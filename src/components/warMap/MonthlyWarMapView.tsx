@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { LegendCategory, MonthKey, WarMapYearData } from '../../types/warMap';
 import {
@@ -10,6 +10,7 @@ import {
   getMonthCommitmentRanges,
   getQuarterForMonth,
 } from '../../utils/warMapDate';
+import { AppleDatePicker } from './AppleDatePicker';
 
 interface MonthlyWarMapViewProps {
   year: number;
@@ -57,29 +58,7 @@ export function MonthlyWarMapView({
 
   const [editingActionId, setEditingActionId] = useState<string | null>(null);
   const [editActionDraft, setEditActionDraft] = useState('');
-  const [rescheduleId, setRescheduleId] = useState<string | null>(null);
-  const rescheduleWrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!rescheduleId) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (
-        rescheduleWrapRef.current &&
-        !rescheduleWrapRef.current.contains(e.target as Node)
-      ) {
-        setRescheduleId(null);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRescheduleId(null);
-    };
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [rescheduleId]);
+  const [openRescheduleId, setOpenRescheduleId] = useState<string | null>(null);
 
   const monthKey = formatMonthKey(year, month);
   const monthObjectives = yearData.monthlyObjectives[monthKey] ?? [];
@@ -253,6 +232,10 @@ export function MonthlyWarMapView({
             })
           )}
         </div>
+
+        <div className="wm-sync-note">
+          Monthly tasks sync with Tracker &amp; Todoist Inbox and count on your Consistency Graph when completed.
+        </div>
       </aside>
 
       <div className="wm-cal-canvas">
@@ -316,7 +299,6 @@ export function MonthlyWarMapView({
                   {items.map((item) => (
                     <div
                       key={item.id}
-                      ref={rescheduleId === item.id ? rescheduleWrapRef : undefined}
                       className={`wm-action-item ${item.completed ? 'is-done' : ''}`}
                     >
                       <button
@@ -361,37 +343,26 @@ export function MonthlyWarMapView({
                             {item.text}
                           </span>
                         )}
-
-                        {rescheduleId === item.id && (
-                          <input
-                            type="date"
-                            className="wm-date-mini"
-                            defaultValue={item.dateKey}
-                            autoFocus
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                onRescheduleActionItem(item.id, e.target.value);
-                                setRescheduleId(null);
-                              }
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') setRescheduleId(null);
-                            }}
-                          />
-                        )}
                       </div>
 
-                      <div className={`wm-action-controls ${rescheduleId === item.id ? 'is-open' : ''}`}>
-                        <button
-                          type="button"
-                          className="wm-icon-btn"
-                          style={{ width: 17, height: 17 }}
-                          title="Reschedule"
-                          aria-label="Reschedule action"
-                          onClick={() => setRescheduleId(rescheduleId === item.id ? null : item.id)}
-                        >
-                          <CalendarClock size={10} />
-                        </button>
+                      <div className={`wm-action-controls ${openRescheduleId === item.id ? 'is-open' : ''}`}>
+                        <AppleDatePicker
+                          value={item.dateKey}
+                          todayKey={todayKey}
+                          allowClear={false}
+                          triggerVariant="icon"
+                          iconTrigger={<CalendarClock size={10} />}
+                          iconTitle="Reschedule action"
+                          ariaLabel={`Reschedule ${item.text}`}
+                          onOpenChange={(isOpen) =>
+                            setOpenRescheduleId(isOpen ? item.id : null)
+                          }
+                          onChange={(targetDateKey) => {
+                            if (targetDateKey && targetDateKey !== item.dateKey) {
+                              onRescheduleActionItem(item.id, targetDateKey);
+                            }
+                          }}
+                        />
                         <button
                           type="button"
                           className="wm-icon-btn is-danger"

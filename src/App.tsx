@@ -8,6 +8,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { TaskPanel } from './components/TaskPanel';
 import { WarMapModule } from './components/warMap/WarMapModule';
 import { useTrackerStore } from './hooks/useTrackerStore';
+import { useWarMapStore } from './hooks/useWarMapStore';
 import {
   classifyMissingTodoistIds,
   closeTodoistTask,
@@ -16,6 +17,7 @@ import {
   fetchInboxTasks,
   reopenTodoistTask,
   updateTodoistTaskContent,
+  updateTodoistTaskDueDate,
 } from './services/todoist';
 import type { TrackerYear } from './types/tracker';
 import { PEAK_DAILY_GOAL } from './utils/consistency';
@@ -38,6 +40,10 @@ export function App() {
     setUserName,
     addTask,
     attachTodoistId,
+    upsertWarMapTask,
+    toggleWarMapTask,
+    moveWarMapTask,
+    removeWarMapTask,
     toggleTask,
     completeTask,
     updateTaskText,
@@ -55,6 +61,8 @@ export function App() {
     importData,
     resetAllData,
   } = useTrackerStore();
+
+  const warMapStore = useWarMapStore();
 
   const [todayKey, setTodayKey] = useState<string>(() => getActiveTodayKey());
   const [greeting, setGreeting] = useState<string>(() => getGreeting());
@@ -207,6 +215,17 @@ export function App() {
           completedIds,
           removedIds,
         });
+
+        // Mirror Todoist-driven completions & deletions back to linked War Map Monthly items
+        const yearNum = Number(todayKey.slice(0, 4));
+        for (const t of todayTasksRef.current) {
+          if (!t.todoistId || !t.warMapActionId) continue;
+          if (completedIds.has(t.todoistId)) {
+            warMapStore.setActionItemCompleted(yearNum, t.warMapActionId, true);
+          } else if (removedIds.has(t.todoistId)) {
+            warMapStore.deleteActionItem(yearNum, t.warMapActionId);
+          }
+        }
         return {
           ok: true,
           message: `Connected · Synced ${result.tasks.length} Inbox ${
@@ -228,6 +247,7 @@ export function App() {
       todayKey,
       syncTodoistInboxTasks,
       updateTodoistConfig,
+      warMapStore,
     ]
   );
 
@@ -346,6 +366,14 @@ export function App() {
 
       toggleTask(selectedDateKey, taskId);
 
+      if (target.warMapActionId) {
+        warMapStore.setActionItemCompleted(
+          Number(selectedDateKey.slice(0, 4)),
+          target.warMapActionId,
+          nextCompleted
+        );
+      }
+
       if (state.settings.soundEnabled && nextCompleted) {
         if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
         else playCheckSound();
@@ -375,6 +403,13 @@ export function App() {
     (taskId: string, text: string) => {
       const target = (state.tasksByDate[selectedDateKey] ?? []).find((t) => t.id === taskId);
       updateTaskText(selectedDateKey, taskId, text);
+      if (target?.warMapActionId) {
+        warMapStore.updateActionItem(
+          Number(selectedDateKey.slice(0, 4)),
+          target.warMapActionId,
+          text
+        );
+      }
       const todoistId = target?.todoistId;
       if (todoistId && state.todoist.token) {
         pendingTodoistIdsRef.current.add(todoistId);
@@ -395,6 +430,12 @@ export function App() {
       const target = (state.tasksByDate[selectedDateKey] ?? []).find((t) => t.id === taskId);
       const removedTodoistId = target?.todoistId;
       deleteTask(selectedDateKey, taskId);
+      if (target?.warMapActionId) {
+        warMapStore.deleteActionItem(
+          Number(selectedDateKey.slice(0, 4)),
+          target.warMapActionId
+        );
+      }
       if (removedTodoistId && state.todoist.token) {
         pendingTodoistIdsRef.current.add(removedTodoistId);
         deleteTodoistTask(state.todoist.token, removedTodoistId)
@@ -431,6 +472,13 @@ export function App() {
       if (target && !target.completed) {
         const prevCount = countCompleted(list);
         completeTask(dateKey, activeTaskId);
+        if (target.warMapActionId) {
+          warMapStore.setActionItemCompleted(
+            Number(dateKey.slice(0, 4)),
+            target.warMapActionId,
+            true
+          );
+        }
         if (state.settings.soundEnabled) {
           if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
           else playCheckSound();
@@ -476,6 +524,174 @@ export function App() {
     updateTodoistConfig({ token: '', inboxProjectId: '', lastSyncedAt: undefined });
     setTodoistError(null);
   }, [updateTodoistConfig]);
+
+  // ---------- Monthly War Map ↔ Tracker + Consistency Graph + Todoist Sync ----------
+  const handleWarMapAddAction = useCallback(
+    (dateKey: string, text: string) => {
+      const created = warMapStore.addActionItem(dateKey, text);
+      if (!created) return;
+
+      const localTaskId = upsertWarMapTask(dateKey, created.id, created.text, false);
+      if (localTaskId && state.todoist.token && state.todoist.pushNewTasks) {
+        createInboxTask(
+          state.todoist.token,
+          created.text,
+          state.todoist.inboxProjectId || undefined,
+          dateKey
+        )
+          .then((remote) => {
+            if (remote?.id) {
+              attachTodoistId(dateKey, localTaskId, String(remote.id));
+            }
+          })
+          .catch((err) => {
+            setTodoistError(
+              err instanceof Error ? err.message : 'Could not push War Map task to Todoist.'
+            );
+          });
+      }
+    },
+    [
+      warMapStore,
+      upsertWarMapTask,
+      state.todoist.token,
+      state.todoist.pushNewTasks,
+      state.todoist.inboxProjectId,
+      attachTodoistId,
+    ]
+  );
+
+  const handleWarMapToggleAction = useCallback(
+    (year: number, itemId: string) => {
+      const yd = warMapStore.getYearData(year);
+      const item = yd.actionItems.find((it) => it.id === itemId);
+      if (!item) return;
+
+      const nextCompleted = !item.completed;
+      const dateList = state.tasksByDate[item.dateKey] ?? [];
+      const prevCount = countCompleted(dateList);
+      const linkedTask = dateList.find((t) => t.warMapActionId === itemId);
+
+      warMapStore.toggleActionItem(year, itemId);
+      toggleWarMapTask(item.dateKey, itemId, item.text, nextCompleted);
+
+      if (state.settings.soundEnabled && nextCompleted) {
+        if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
+        else playCheckSound();
+      }
+
+      if (linkedTask?.todoistId && state.todoist.token) {
+        const todoistId = linkedTask.todoistId;
+        pendingTodoistIdsRef.current.add(todoistId);
+        const op = nextCompleted ? closeTodoistTask : reopenTodoistTask;
+        op(state.todoist.token, todoistId)
+          .catch((err) => {
+            setTodoistError(
+              err instanceof Error ? err.message : 'Failed to update War Map task in Todoist.'
+            );
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(todoistId);
+          });
+      }
+    },
+    [
+      warMapStore,
+      state.tasksByDate,
+      state.settings.soundEnabled,
+      state.todoist.token,
+      toggleWarMapTask,
+    ]
+  );
+
+  const handleWarMapUpdateAction = useCallback(
+    (year: number, itemId: string, text: string) => {
+      const yd = warMapStore.getYearData(year);
+      const item = yd.actionItems.find((it) => it.id === itemId);
+      warMapStore.updateActionItem(year, itemId, text);
+      if (!item) return;
+
+      const linkedTask = (state.tasksByDate[item.dateKey] ?? []).find(
+        (t) => t.warMapActionId === itemId
+      );
+      if (linkedTask) {
+        upsertWarMapTask(item.dateKey, itemId, text, item.completed);
+        if (linkedTask.todoistId && state.todoist.token) {
+          const todoistId = linkedTask.todoistId;
+          pendingTodoistIdsRef.current.add(todoistId);
+          updateTodoistTaskContent(state.todoist.token, todoistId, text)
+            .catch((err) => {
+              setTodoistError(
+                err instanceof Error ? err.message : 'Failed to rename War Map task in Todoist.'
+              );
+            })
+            .finally(() => {
+              pendingTodoistIdsRef.current.delete(todoistId);
+            });
+        }
+      }
+    },
+    [warMapStore, state.tasksByDate, state.todoist.token, upsertWarMapTask]
+  );
+
+  const handleWarMapRescheduleAction = useCallback(
+    (sourceYear: number, itemId: string, targetDateKey: string) => {
+      const yd = warMapStore.getYearData(sourceYear);
+      const item = yd.actionItems.find((it) => it.id === itemId);
+      warMapStore.rescheduleActionItem(sourceYear, itemId, targetDateKey);
+      if (!item || item.dateKey === targetDateKey) return;
+
+      const linkedTask = (state.tasksByDate[item.dateKey] ?? []).find(
+        (t) => t.warMapActionId === itemId
+      );
+      moveWarMapTask(item.dateKey, targetDateKey, itemId, item.text, item.completed);
+
+      if (linkedTask?.todoistId && state.todoist.token) {
+        const todoistId = linkedTask.todoistId;
+        pendingTodoistIdsRef.current.add(todoistId);
+        updateTodoistTaskDueDate(state.todoist.token, todoistId, targetDateKey)
+          .catch((err) => {
+            setTodoistError(
+              err instanceof Error ? err.message : 'Failed to reschedule War Map task in Todoist.'
+            );
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(todoistId);
+          });
+      }
+    },
+    [warMapStore, state.tasksByDate, state.todoist.token, moveWarMapTask]
+  );
+
+  const handleWarMapDeleteAction = useCallback(
+    (year: number, itemId: string) => {
+      const yd = warMapStore.getYearData(year);
+      const item = yd.actionItems.find((it) => it.id === itemId);
+      warMapStore.deleteActionItem(year, itemId);
+      if (!item) return;
+
+      const linkedTask = (state.tasksByDate[item.dateKey] ?? []).find(
+        (t) => t.warMapActionId === itemId
+      );
+      // Deleting strictly removes the task without counting it as completed
+      removeWarMapTask(item.dateKey, itemId);
+
+      if (linkedTask?.todoistId && state.todoist.token) {
+        const todoistId = linkedTask.todoistId;
+        pendingTodoistIdsRef.current.add(todoistId);
+        deleteTodoistTask(state.todoist.token, todoistId)
+          .catch((err) => {
+            setTodoistError(
+              err instanceof Error ? err.message : 'Failed to delete War Map task in Todoist.'
+            );
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(todoistId);
+          });
+      }
+    },
+    [warMapStore, state.tasksByDate, state.todoist.token, removeWarMapTask]
+  );
 
   return (
     <>
@@ -555,7 +771,16 @@ export function App() {
           </div>
         </div>
 
-        {activeView === 'warmap' && <WarMapModule />}
+        {activeView === 'warmap' && (
+          <WarMapModule
+            store={warMapStore}
+            onAddMonthlyAction={handleWarMapAddAction}
+            onToggleMonthlyAction={handleWarMapToggleAction}
+            onUpdateMonthlyAction={handleWarMapUpdateAction}
+            onDeleteMonthlyAction={handleWarMapDeleteAction}
+            onRescheduleMonthlyAction={handleWarMapRescheduleAction}
+          />
+        )}
       </main>
 
       <SettingsModal

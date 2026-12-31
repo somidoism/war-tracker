@@ -162,12 +162,16 @@ export async function fetchInboxTasks(
 export async function createInboxTask(
   token: string,
   content: string,
-  inboxProjectId?: string
+  inboxProjectId?: string,
+  dueDate?: string
 ): Promise<TodoistTask> {
   const trimmed = content.trim();
   const payload: Record<string, string> = { content: trimmed };
   if (inboxProjectId?.trim()) {
     payload.project_id = inboxProjectId.trim();
+  }
+  if (dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    payload.due_date = dueDate;
   }
   return todoistFetch<TodoistTask>('/tasks', token, {
     method: 'POST',
@@ -335,6 +339,18 @@ export async function updateTodoistTaskContent(
   await todoistFetch<unknown>(`/tasks/${encodeURIComponent(taskId)}`, token, {
     method: 'POST',
     body: JSON.stringify({ content: trimmed }),
+  });
+}
+
+export async function updateTodoistTaskDueDate(
+  token: string,
+  taskId: string,
+  dueDate: string
+): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return;
+  await todoistFetch<unknown>(`/tasks/${encodeURIComponent(taskId)}`, token, {
+    method: 'POST',
+    body: JSON.stringify({ due_date: dueDate }),
   });
 }
 

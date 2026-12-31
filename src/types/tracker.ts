@@ -6,7 +6,8 @@ export interface Task {
   completedAt?: number;
   pomodoros: number;
   todoistId?: string;
-  source?: 'local' | 'todoist';
+  warMapActionId?: string;
+  source?: 'local' | 'todoist' | 'warmap';
 }
 
 export type PomodoroMode = 'focus' | 'shortBreak' | 'longBreak';

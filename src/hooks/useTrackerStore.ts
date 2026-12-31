@@ -93,7 +93,14 @@ function normalizeState(raw: unknown): TrackerState {
               ? Math.floor(t.pomodoros)
               : 0,
           todoistId: typeof t.todoistId === 'string' && t.todoistId ? t.todoistId : undefined,
-          source: t.source === 'todoist' ? 'todoist' : 'local',
+          warMapActionId:
+            typeof t.warMapActionId === 'string' && t.warMapActionId ? t.warMapActionId : undefined,
+          source:
+            t.source === 'todoist'
+              ? 'todoist'
+              : t.source === 'warmap'
+                ? 'warmap'
+                : 'local',
         });
       }
       if (validTasks.length > 0) {
@@ -252,11 +259,156 @@ export function useTrackerStore() {
           ...prev.tasksByDate,
           [dateKey]: existing.map((task) =>
             task.id === localTaskId
-              ? { ...task, todoistId: String(todoistId), source: 'todoist' }
+              ? {
+                  ...task,
+                  todoistId: String(todoistId),
+                  source: task.warMapActionId ? 'warmap' : 'todoist',
+                }
               : task
           ),
         },
       };
+    });
+  }, []);
+
+  const upsertWarMapTask = useCallback(
+    (dateKey: string, warMapActionId: string, text: string, completed = false): string | null => {
+      const trimmed = text.trim();
+      if (!trimmed || !isValidTrackerDateKey(dateKey)) return null;
+      const newId = createId();
+      setState((prev) => {
+        const existing = prev.tasksByDate[dateKey] ?? [];
+        const idx = existing.findIndex((t) => t.warMapActionId === warMapActionId);
+        if (idx !== -1) {
+          const nextList = existing.map((t, i) =>
+            i === idx
+              ? {
+                  ...t,
+                  text: trimmed,
+                  completed,
+                  completedAt: completed ? t.completedAt ?? Date.now() : undefined,
+                }
+              : t
+          );
+          return {
+            ...prev,
+            tasksByDate: { ...prev.tasksByDate, [dateKey]: nextList },
+          };
+        }
+        const task: Task = {
+          id: newId,
+          text: trimmed,
+          completed,
+          createdAt: Date.now(),
+          completedAt: completed ? Date.now() : undefined,
+          pomodoros: 0,
+          warMapActionId,
+          source: 'warmap',
+        };
+        return {
+          ...prev,
+          tasksByDate: { ...prev.tasksByDate, [dateKey]: [...existing, task] },
+        };
+      });
+      return newId;
+    },
+    []
+  );
+
+  const toggleWarMapTask = useCallback(
+    (dateKey: string, warMapActionId: string, text: string, completed: boolean) => {
+      if (!isValidTrackerDateKey(dateKey)) return;
+      setState((prev) => {
+        const existing = prev.tasksByDate[dateKey] ?? [];
+        const idx = existing.findIndex((t) => t.warMapActionId === warMapActionId);
+        if (idx !== -1) {
+          return {
+            ...prev,
+            tasksByDate: {
+              ...prev.tasksByDate,
+              [dateKey]: existing.map((t, i) =>
+                i === idx
+                  ? {
+                      ...t,
+                      completed,
+                      completedAt: completed ? Date.now() : undefined,
+                    }
+                  : t
+              ),
+            },
+          };
+        }
+        const task: Task = {
+          id: createId(),
+          text: text.trim() || 'War Map task',
+          completed,
+          createdAt: Date.now(),
+          completedAt: completed ? Date.now() : undefined,
+          pomodoros: 0,
+          warMapActionId,
+          source: 'warmap',
+        };
+        return {
+          ...prev,
+          tasksByDate: { ...prev.tasksByDate, [dateKey]: [...existing, task] },
+        };
+      });
+    },
+    []
+  );
+
+  const moveWarMapTask = useCallback(
+    (
+      oldDateKey: string,
+      newDateKey: string,
+      warMapActionId: string,
+      text: string,
+      completed: boolean
+    ) => {
+      if (oldDateKey === newDateKey) return;
+      setState((prev) => {
+        const nextTasksByDate = { ...prev.tasksByDate };
+        const oldList = nextTasksByDate[oldDateKey] ?? [];
+        const found = oldList.find((t) => t.warMapActionId === warMapActionId);
+        if (found) {
+          const remaining = oldList.filter((t) => t.warMapActionId !== warMapActionId);
+          if (remaining.length === 0) delete nextTasksByDate[oldDateKey];
+          else nextTasksByDate[oldDateKey] = remaining;
+        }
+        if (isValidTrackerDateKey(newDateKey)) {
+          const destList = (nextTasksByDate[newDateKey] ?? []).filter(
+            (t) => t.warMapActionId !== warMapActionId
+          );
+          const moved: Task = found
+            ? { ...found, text: text.trim() || found.text, completed }
+            : {
+                id: createId(),
+                text: text.trim() || 'War Map task',
+                completed,
+                createdAt: Date.now(),
+                completedAt: completed ? Date.now() : undefined,
+                pomodoros: 0,
+                warMapActionId,
+                source: 'warmap',
+              };
+          nextTasksByDate[newDateKey] = [...destList, moved];
+        }
+        return { ...prev, tasksByDate: nextTasksByDate };
+      });
+    },
+    []
+  );
+
+  const removeWarMapTask = useCallback((dateKey: string, warMapActionId: string) => {
+    setState((prev) => {
+      const existing = prev.tasksByDate[dateKey];
+      if (!existing) return prev;
+      const filtered = existing.filter((t) => t.warMapActionId !== warMapActionId);
+      if (filtered.length === existing.length) return prev;
+      const nextTasksByDate = { ...prev.tasksByDate };
+      if (filtered.length === 0) delete nextTasksByDate[dateKey];
+      else nextTasksByDate[dateKey] = filtered;
+      return { ...prev, tasksByDate: nextTasksByDate };
     });
   }, []);
 
@@ -358,6 +510,16 @@ export function useTrackerStore() {
         const matchedIds = new Set<string>();
         const updated: Task[] = [];
 
+        // Collect Todoist IDs already assigned to other scheduled dates (e.g. future Monthly War Map tasks)
+        // so polling Inbox never duplicates a future War Map task onto todayKey.
+        const scheduledElsewhereIds = new Set<string>();
+        for (const [otherDate, list] of Object.entries(prev.tasksByDate)) {
+          if (otherDate === dateKey) continue;
+          for (const item of list) {
+            if (item.todoistId) scheduledElsewhereIds.add(item.todoistId);
+          }
+        }
+
         for (const task of existing) {
           if (!task.todoistId) {
             updated.push(task);
@@ -403,7 +565,9 @@ export function useTrackerStore() {
 
         for (const remote of inboxTasks) {
           const remoteId = String(remote.id);
-          if (matchedIds.has(remoteId) || ignoreIds?.has(remoteId)) continue;
+          if (matchedIds.has(remoteId) || ignoreIds?.has(remoteId) || scheduledElsewhereIds.has(remoteId)) {
+            continue;
+          }
 
           // Avoid duplicates: link to an existing unlinked incomplete local task with matching text
           const normalized = remote.content.trim().toLowerCase();
@@ -672,6 +836,10 @@ export function useTrackerStore() {
     setUserName,
     addTask,
     attachTodoistId,
+    upsertWarMapTask,
+    toggleWarMapTask,
+    moveWarMapTask,
+    removeWarMapTask,
     toggleTask,
     completeTask,
     updateTaskText,

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { WAR_MAP_PALETTE } from '../../data/warMapMock';
-import { useWarMapStore } from '../../hooks/useWarMapStore';
+import type { useWarMapStore } from '../../hooks/useWarMapStore';
 import type { LegendCategory, WarMapTab } from '../../types/warMap';
 import {
   MONTH_INITIALS,
@@ -33,7 +33,25 @@ const WAR_MAP_TABS: readonly SegmentedOption<WarMapTab>[] = [
   { value: 'rice', label: 'RICE' },
 ];
 
-export function WarMapModule() {
+type WarMapStoreHandle = ReturnType<typeof useWarMapStore>;
+
+interface WarMapModuleProps {
+  store: WarMapStoreHandle;
+  onAddMonthlyAction: (dateKey: string, text: string) => void;
+  onToggleMonthlyAction: (year: number, itemId: string) => void;
+  onUpdateMonthlyAction: (year: number, itemId: string, text: string) => void;
+  onDeleteMonthlyAction: (year: number, itemId: string) => void;
+  onRescheduleMonthlyAction: (sourceYear: number, itemId: string, targetDateKey: string) => void;
+}
+
+export function WarMapModule({
+  store,
+  onAddMonthlyAction,
+  onToggleMonthlyAction,
+  onUpdateMonthlyAction,
+  onDeleteMonthlyAction,
+  onRescheduleMonthlyAction,
+}: WarMapModuleProps) {
   const [todayKey, setTodayKey] = useState<string>(() => getWarMapTodayKey());
   const initialYear = Number(todayKey.slice(0, 4)) || 2027;
   const initialMonth = Number(todayKey.slice(5, 7)) || 1;
@@ -60,7 +78,6 @@ export function WarMapModule() {
     };
   }, []);
 
-  const store = useWarMapStore();
   const yearData = store.getYearData(selectedYear);
 
   // Annual Palette Dock state
@@ -375,11 +392,11 @@ export function WarMapModule() {
                 setSelectedYear(yr);
                 setSelectedMonth(m);
               }}
-              onAddActionItem={store.addActionItem}
-              onToggleActionItem={(id) => store.toggleActionItem(selectedYear, id)}
-              onUpdateActionItem={(id, text) => store.updateActionItem(selectedYear, id, text)}
-              onDeleteActionItem={(id) => store.deleteActionItem(selectedYear, id)}
-              onRescheduleActionItem={(id, target) => store.rescheduleActionItem(selectedYear, id, target)}
+              onAddActionItem={onAddMonthlyAction}
+              onToggleActionItem={(id) => onToggleMonthlyAction(selectedYear, id)}
+              onUpdateActionItem={(id, text) => onUpdateMonthlyAction(selectedYear, id, text)}
+              onDeleteActionItem={(id) => onDeleteMonthlyAction(selectedYear, id)}
+              onRescheduleActionItem={(id, target) => onRescheduleMonthlyAction(selectedYear, id, target)}
               onAddMonthlyObjective={(m, text) => store.addMonthlyObjective(selectedYear, m, text)}
               onToggleMonthlyObjective={(mk, id) => store.toggleMonthlyObjective(selectedYear, mk, id)}
               onUpdateMonthlyObjective={(mk, id, text) => store.updateMonthlyObjective(selectedYear, mk, id, text)}
@@ -407,6 +424,7 @@ export function WarMapModule() {
           {activeTab === 'rice' && (
             <RicePrioritizationView
               year={selectedYear}
+              todayKey={todayKey}
               projects={yearData.riceProjects}
               toast={riceToast}
               onUpdateProject={(id, patch) => store.updateRiceProject(selectedYear, id, patch)}

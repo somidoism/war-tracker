@@ -7,6 +7,7 @@ import {
 } from '../data/warMapMock';
 import type {
   MonthKey,
+  MonthlyActionItem,
   QuarterKey,
   RiceProject,
   WarMapState,
@@ -150,11 +151,18 @@ export function useWarMapStore() {
     });
   }, []);
 
-  // ---------- Monthly Action Items (independent of Tracker tasks) ----------
-  const addActionItem = useCallback((dateKey: string, text: string) => {
+  // ---------- Monthly Action Items (synced with Tracker + Consistency + Todoist via App) ----------
+  const addActionItem = useCallback((dateKey: string, text: string): MonthlyActionItem | null => {
     const trimmed = text.trim();
     const parsed = parseDateKey(dateKey);
-    if (!trimmed || !parsed) return;
+    if (!trimmed || !parsed) return null;
+    const created: MonthlyActionItem = {
+      id: createId('wm-a'),
+      dateKey,
+      text: trimmed,
+      completed: false,
+      createdAt: Date.now(),
+    };
     setState((prev) => {
       const yd = ensureYear(prev, parsed.year);
       return {
@@ -163,21 +171,35 @@ export function useWarMapStore() {
           ...prev.years,
           [parsed.year]: {
             ...yd,
-            actionItems: [
-              ...yd.actionItems,
-              {
-                id: createId('wm-a'),
-                dateKey,
-                text: trimmed,
-                completed: false,
-                createdAt: Date.now(),
-              },
-            ],
+            actionItems: [...yd.actionItems, created],
           },
         },
       };
     });
+    return created;
   }, []);
+
+  const setActionItemCompleted = useCallback(
+    (year: number, itemId: string, completed: boolean) => {
+      setState((prev) => {
+        const yd = ensureYear(prev, year);
+        if (!yd.actionItems.some((it) => it.id === itemId)) return prev;
+        return {
+          ...prev,
+          years: {
+            ...prev.years,
+            [year]: {
+              ...yd,
+              actionItems: yd.actionItems.map((it) =>
+                it.id === itemId ? { ...it, completed } : it
+              ),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
 
   const toggleActionItem = useCallback((year: number, itemId: string) => {
     setState((prev) => {
@@ -741,6 +763,7 @@ export function useWarMapStore() {
     clearYearAssignments,
     addActionItem,
     toggleActionItem,
+    setActionItemCompleted,
     updateActionItem,
     deleteActionItem,
     rescheduleActionItem,
