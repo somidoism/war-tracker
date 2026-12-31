@@ -1,4 +1,8 @@
-import type { DayCell, MonthLabel, StreakStats, Task, YearGrid } from '../types/tracker';
+import type { DayCell, MonthLabel, StreakStats, Task, TrackerYear, YearGrid } from '../types/tracker';
+
+export const TRACKER_YEARS: readonly TrackerYear[] = [2027, 2028] as const;
+export const START_DATE_KEY = '2027-01-01';
+export const END_DATE_KEY = '2028-12-31';
 
 const MONTH_NAMES = [
   'Jan',
@@ -28,14 +32,23 @@ export function parseDateKey(key: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-export function getTodayKey(): string {
-  return toDateKey(new Date());
+/**
+ * Returns the active local "today" strictly inside the 2027–2028 tracker window.
+ * If the system clock is still in late 2026, anchors cleanly to Friday, Jan 1, 2027.
+ */
+export function getActiveTodayKey(): string {
+  const localKey = toDateKey(new Date());
+  if (localKey < START_DATE_KEY) return START_DATE_KEY;
+  if (localKey > END_DATE_KEY) return END_DATE_KEY;
+  return localKey;
 }
 
-export function getYesterdayKey(): string {
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  return toDateKey(yesterday);
+export function getPreviousDateKey(dateKey: string): string | null {
+  if (dateKey <= START_DATE_KEY) return null;
+  const date = parseDateKey(dateKey);
+  date.setDate(date.getDate() - 1);
+  const prevKey = toDateKey(date);
+  return prevKey < START_DATE_KEY ? null : prevKey;
 }
 
 export function getGreeting(date: Date = new Date()): string {
@@ -64,7 +77,17 @@ export function formatShortDate(key: string): string {
   });
 }
 
-export function buildYearGrid(year: number): YearGrid {
+export function isValidTrackerDateKey(key: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) && key >= START_DATE_KEY && key <= END_DATE_KEY;
+}
+
+// Module-level memoized year grids so 2027 and 2028 are computed at most once per session
+const YEAR_GRID_CACHE = new Map<TrackerYear, YearGrid>();
+
+export function buildYearGrid(year: TrackerYear): YearGrid {
+  const cached = YEAR_GRID_CACHE.get(year);
+  if (cached) return cached;
+
   const jan1 = new Date(year, 0, 1);
   const dec31 = new Date(year, 11, 31);
 
@@ -114,14 +137,16 @@ export function buildYearGrid(year: number): YearGrid {
     weekIndex += 1;
   }
 
-  return { year, weeks, monthLabels };
+  const grid: YearGrid = { year, weeks, monthLabels };
+  YEAR_GRID_CACHE.set(year, grid);
+  return grid;
 }
 
 export function countCompleted(tasks: Task[] | undefined): number {
   if (!tasks || tasks.length === 0) return 0;
   let count = 0;
-  for (const task of tasks) {
-    if (task.completed) count += 1;
+  for (let i = 0; i < tasks.length; i += 1) {
+    if (tasks[i].completed) count += 1;
   }
   return count;
 }
@@ -132,7 +157,7 @@ export function calculateStreaks(
 ): StreakStats {
   const today = parseDateKey(todayKey);
 
-  // Current streak: consecutive days ending today (or yesterday if today isn't started yet)
+  // Current streak (consecutive days >= 1 completed task within 2027-2028)
   let currentStreak = 0;
   const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (countCompleted(tasksByDate[todayKey]) === 0) {
@@ -140,6 +165,7 @@ export function calculateStreaks(
   }
   while (true) {
     const key = toDateKey(cursor);
+    if (key < START_DATE_KEY) break;
     if (countCompleted(tasksByDate[key]) >= 1) {
       currentStreak += 1;
       cursor.setDate(cursor.getDate() - 1);
@@ -148,7 +174,7 @@ export function calculateStreaks(
     }
   }
 
-  // Peak streak: consecutive days with >= 5 completed tasks
+  // Peak streak (consecutive days >= 5 completed tasks)
   let peakStreak = 0;
   const peakCursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (countCompleted(tasksByDate[todayKey]) < 5) {
@@ -156,6 +182,7 @@ export function calculateStreaks(
   }
   while (true) {
     const key = toDateKey(peakCursor);
+    if (key < START_DATE_KEY) break;
     if (countCompleted(tasksByDate[key]) >= 5) {
       peakStreak += 1;
       peakCursor.setDate(peakCursor.getDate() - 1);
@@ -164,9 +191,9 @@ export function calculateStreaks(
     }
   }
 
-  // Longest streak across all recorded dates
+  // Longest streak inside 2027–2028
   const activeKeys = Object.keys(tasksByDate)
-    .filter((key) => countCompleted(tasksByDate[key]) >= 1)
+    .filter((key) => isValidTrackerDateKey(key) && countCompleted(tasksByDate[key]) >= 1)
     .sort();
 
   let longestStreak = 0;

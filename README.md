@@ -1,45 +1,59 @@
 # War Tracker
 
-An Apple-inspired, single-page desktop consistency tracker combining a **GitHub-style 52/53-week contribution heatmap**, a **daily task list**, and a **Pomodoro focus dial** — designed for zero outer page scrolling across both **landscape desktop monitors** and **vertical (portrait) monitors**.
+A minimalist, single-page desktop consistency tracker designed in **Figma** with **Apple Liquid Glass (Light & Dark modes only)**, **authentic GitHub contribution greens (2027–2028)**, a **Dieter Rams × Apple Clock Pomodoro dial**, and **free Todoist Inbox-only sync**.
 
-Inspired by VisionOS frosted-glass panels, WatchOS precision gauges, and Dynamic Island telemetry surfaces.
+- **Live Figma Design File**: [War Tracker 2027 — Liquid Glass (Light & Dark)](https://www.figma.com/design/o02WaC2D73YvEZHlLbczRc) *(page: `Liquid Glass — Light & Dark`)*
 
 ---
 
-## Features
+## Highlights
 
-- **GitHub-Style Consistency Heatmap (5+ Task Peak Green)**
-  - Displays a full calendar year of daily activity with selectable years (`2026`, `2025`, `2024`, plus any year with logged data).
+- **Minimalist Apple Liquid Glass — Light & Dark Only**
+  - **Light Mode (default)**: Crisp pearl-porcelain white Liquid Glass panels, specular highlights, smooth continuous corners (`28px` cards, `999px` pill controls, circular Things-3 checkboxes), jet-black typography, and authentic **GitHub Light** contribution greens.
+  - **Dark Mode**: Smoked obsidian Liquid Glass, silver hairline reflection, pure white primary buttons, and authentic **GitHub Dark** contribution greens.
+  - **Typography**: Uses native `SF Pro` on macOS/iOS and bundles **`Inter Variable`** locally so Windows/Linux renders razor-sharp optical typography offline.
+
+- **2027–2028 GitHub Consistency Heatmap**
+  - Strictly scoped to **`2027`** and **`2028`** (anchors to Friday, Jan 1, 2027 if your clock is still in late 2026).
   - Intensity levels match GitHub's mechanic:
-    | Completed Tasks | Level | Visual |
-    | --- | :---: | --- |
-    | `0` | 0 | Subtle empty dark-glass cell |
-    | `1` | 1 | Deep forest green (`#0e4429`) |
-    | `2` | 2 | Medium green (`#006d32`) |
-    | `3–4` | 3 | Vibrant green (`#26a641`) |
-    | `5+` | 4 | **Peak luminous green** (`#39d353` with soft glow) |
-  - Hover any square for a floating Dynamic Island tooltip showing exact completed count, date, progress toward peak green, and focus minutes.
-  - Click any day to inspect or edit that day's tasks.
+    | Completed Tasks | Light Mode | Dark Mode |
+    | --- | :---: | :---: |
+    | `0` | `#e3e6ec` | `#1f232b` |
+    | `1` | `#9be9a8` | `#0e4429` |
+    | `2` | `#40c463` | `#006d32` |
+    | `3–4` | `#30a14e` | `#26a641` |
+    | **`5+` (Peak)** | **`#216e39`** | **`#39d353`** |
 
-- **One-Page, Zero-Scroll Dual Orientation**
-  - **Landscape Desktop** (wide monitors): Header → full-width heatmap → side-by-side Tasks (left) and Pomodoro dial (right).
-  - **Vertical / Portrait Monitor** (e.g. `1080×1920`, `1440×2560`): Automatically switches via `Auto` mode to show a 4-tile WatchOS telemetry bento strip → full-width heatmap → horizontal Dynamic Island Pomodoro bar → tall Task list filling the remaining viewport.
-  - **Manual Switcher**: Toggle `Auto` / `Wide` / `Vertical` anytime from the header.
-  - **Desktop-Only Guard**: Shows a friendly prompt below `680px` width.
-  - Only the task list scrolls internally when many tasks are logged on a single day.
+- **One-Page Zero-Scroll Dual Orientation**
+  - **Wide Desktop (`1440×900`+)**: Header → full-width heatmap → side-by-side Tasks (left) and Pomodoro dial (right).
+  - **Vertical Monitor (`1080×1920`, portrait)**: Automatically switches in `Auto` mode to show 4 serene Liquid Glass stat cards, full-width heatmap, horizontal Pomodoro dial, and a spacious task list.
+  - Only the task list scrolls internally when many tasks are added. Desktop-only guard below `680px`.
 
-- **Daily Task List**
-  - 5-segment Apple Watch-style goal capsule meter that lights up **`5/5 MAX`** once 5 tasks are completed.
-  - Inline task creation, double-click inline editing, hover delete, and optional carry-over banner for unfinished tasks from yesterday.
-  - Click **Focus** on any task to link it to the Pomodoro timer and track completed focus rounds per task.
+- **Free Todoist Inbox-Only Sync (ChatGPT → Todoist → War Tracker)**
+  - Uses Todoist's unified **API v1** (`https://api.todoist.com/api/v1`) via a built-in CORS-free proxy:
+    - **Local dev / preview**: Vite proxy (`/api/todoist` → `https://api.todoist.com/api/v1`).
+    - **Production (Vercel)**: Included serverless proxy at [api/todoist/[...path].ts](api/todoist/%5B...path%5D.ts).
+  - **Strictly syncs ONLY your Inbox project** — never touches your other Todoist project folders.
+  - Two-way sync:
+    - Tasks added to your Todoist Inbox (e.g., via ChatGPT before sleep) automatically appear in War Tracker when you boot up or press **Sync Inbox**.
+    - Checking off a synced task marks it complete in Todoist Inbox AND lights up your 2027 heatmap.
+    - Tasks you complete directly in Todoist also flip to completed on the next sync.
+    - Optionally pushes new War Tracker tasks straight back to your Todoist Inbox.
 
-- **Precision Pomodoro Dial**
-  - Wall-clock accurate countdown (no drift in background tabs) with Focus, Short Break, and Long Break modes.
-  - 60 WatchOS radial tick marks, luminous progress arc, quick `−5m` / `+5m` adjustments when paused, 4-round cycle dots, live tab-title timer, and Web Audio API harmonic completion chimes.
+- **Zero-Lag Performance Architecture**
+  - Isolated Pomodoro timer component so ticking every second never re-renders the 365-day heatmap or task list.
+  - Module-cached `2027` & `2028` year grids, `React.memo` on major panels, GPU-composited transitions only, and single-layer `backdrop-filter`.
+  - Wall-clock accurate countdown, `25m / 50m / 90m` presets, linked-task quick **Done** chip, 4-round cycle dots, and Web Audio API completion chimes.
 
-- **Local Persistence & Backups**
-  - Everything is stored locally in `localStorage` (`war_tracker_v1`) with JSON export/import and two-step reset inside **Preferences**.
-  - Click your name in the greeting to customize it.
+---
+
+## How to Connect Todoist Inbox for Free
+
+1. Open **Todoist** (the **free Beginner plan** includes full API access).
+2. Go to **Settings → Integrations → Developer** and copy your **API token**.
+3. Open **War Tracker → Connect Todoist** (or the gear icon).
+4. Paste your token into **Todoist Inbox Sync (Free Plan)** and click **Test & Sync**.
+5. Your token stays **strictly in your browser's `localStorage`** and is automatically excluded from exported JSON backups.
 
 ---
 
@@ -48,9 +62,9 @@ Inspired by VisionOS frosted-glass panels, WatchOS precision gauges, and Dynamic
 | Key | Action |
 | --- | --- |
 | `Space` | Start / pause Pomodoro timer (when not typing) |
-| `N` | Focus the new-task input |
+| `N` | Focus the add-task input |
 | `Enter` | Save task / commit inline edit |
-| `Esc` | Close settings modal or cancel inline edit |
+| `Esc` | Close settings or cancel inline edit |
 
 ---
 
@@ -61,17 +75,9 @@ npm install
 npm run dev
 ```
 
-To build for production:
+Production build:
 
 ```bash
 npm run build
 npm run preview
 ```
-
----
-
-## Tech Stack
-
-- **React 19** + **TypeScript** + **Vite 6**
-- **Lucide React** icons
-- Custom CSS design system (VisionOS glassmorphism, tabular numerals, dual-orientation flex/grid layout, zero external font/CDN dependencies)

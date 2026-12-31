@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import {
   ArrowRightCircle,
   Check,
   Crosshair,
+  Inbox,
   ListChecks,
   Plus,
+  RefreshCw,
   RotateCcw,
-  Sparkles,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,32 +21,61 @@ interface TaskPanelProps {
   selectedDateKey: string;
   todayKey: string;
   tasks: Task[];
+  routines: string[];
   yesterdayUnfinishedCount: number;
   activeTaskId: string | null;
+  todoistConnected: boolean;
+  todoistPushEnabled: boolean;
+  todoistSyncing: boolean;
+  todoistError: string | null;
+  todoistLastSyncedAt?: number;
   inputRef: RefObject<HTMLInputElement | null>;
   onAddTask: (text: string) => void;
   onToggleTask: (taskId: string) => void;
   onUpdateTaskText: (taskId: string, text: string) => void;
   onDeleteTask: (taskId: string) => void;
+  onToggleRoutine: (text: string) => void;
+  onLoadRoutines: () => void;
   onSetActiveTask: (taskId: string | null) => void;
   onBackToToday: () => void;
   onCarryOver: () => void;
+  onSyncTodoist: () => void;
+  onOpenTodoistSettings: () => void;
 }
 
-export function TaskPanel({
+function formatSyncTime(ts?: number): string {
+  if (!ts) return 'Sync Todoist Inbox';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Synced just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `Synced ${mins}m ago`;
+  return `Synced ${new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+export const TaskPanel = memo(function TaskPanel({
   selectedDateKey,
   todayKey,
   tasks,
+  routines,
   yesterdayUnfinishedCount,
   activeTaskId,
+  todoistConnected,
+  todoistPushEnabled,
+  todoistSyncing,
+  todoistError,
+  todoistLastSyncedAt,
   inputRef,
   onAddTask,
   onToggleTask,
   onUpdateTaskText,
   onDeleteTask,
+  onToggleRoutine,
+  onLoadRoutines,
   onSetActiveTask,
   onBackToToday,
   onCarryOver,
+  onSyncTodoist,
+  onOpenTodoistSettings,
 }: TaskPanelProps) {
   const [newTaskText, setNewTaskText] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -52,8 +83,22 @@ export function TaskPanel({
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const isToday = selectedDateKey === todayKey;
-  const completedCount = tasks.filter((t) => t.completed).length;
+  const completedCount = useMemo(
+    () => tasks.reduce((sum, t) => sum + (t.completed ? 1 : 0), 0),
+    [tasks]
+  );
   const isPeak = completedCount >= PEAK_DAILY_GOAL;
+
+  const routineSet = useMemo(
+    () => new Set(routines.map((r) => r.trim().toLowerCase())),
+    [routines]
+  );
+
+  const missingRoutinesCount = useMemo(() => {
+    if (routines.length === 0) return 0;
+    const present = new Set(tasks.map((t) => t.text.trim().toLowerCase()));
+    return routines.filter((r) => !present.has(r.trim().toLowerCase())).length;
+  }, [routines, tasks]);
 
   useEffect(() => {
     setBannerDismissed(false);
@@ -67,17 +112,10 @@ export function TaskPanel({
     setNewTaskText('');
   };
 
-  const startEdit = (task: Task) => {
-    setEditingId(task.id);
-    setEditingText(task.text);
-  };
-
   const commitEdit = () => {
     if (editingId) {
       const trimmed = editingText.trim();
-      if (trimmed) {
-        onUpdateTaskText(editingId, trimmed);
-      }
+      if (trimmed) onUpdateTaskText(editingId, trimmed);
     }
     setEditingId(null);
     setEditingText('');
@@ -87,13 +125,50 @@ export function TaskPanel({
     <section className="glass-card task-panel" aria-label="Daily tasks">
       <div className="task-header">
         <div className="task-title-wrap">
-          <h2 className="panel-title">{isToday ? "Today's Tasks" : formatShortDate(selectedDateKey)}</h2>
-          {isToday ? (
-            <span className="task-date-subtitle tabular">{tasks.length} logged</span>
-          ) : (
-            <button type="button" className="back-today-btn" onClick={onBackToToday}>
-              <RotateCcw size={12} />
+          <h2 className="panel-title">
+            {isToday ? "Today's Tasks" : formatShortDate(selectedDateKey)}
+          </h2>
+
+          {!isToday && (
+            <button type="button" className="chip-btn" onClick={onBackToToday}>
+              <RotateCcw size={11} />
               <span>Today</span>
+            </button>
+          )}
+
+          {isToday &&
+            (todoistConnected ? (
+              <button
+                type="button"
+                className={`chip-btn ${todoistError ? 'is-error' : ''}`}
+                disabled={todoistSyncing}
+                title={todoistError ?? `${formatSyncTime(todoistLastSyncedAt)} (Inbox only)`}
+                onClick={onSyncTodoist}
+              >
+                <RefreshCw size={11} className={todoistSyncing ? 'spin' : undefined} />
+                <span>{todoistSyncing ? 'Syncing…' : 'Sync Inbox'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="chip-btn"
+                title="Connect your free Todoist Inbox"
+                onClick={onOpenTodoistSettings}
+              >
+                <Inbox size={11} />
+                <span>Connect Todoist</span>
+              </button>
+            ))}
+
+          {missingRoutinesCount > 0 && (
+            <button
+              type="button"
+              className="chip-btn"
+              title="Add starred Daily Rituals to this day"
+              onClick={onLoadRoutines}
+            >
+              <Star size={11} fill="currentColor" />
+              <span>Rituals ({missingRoutinesCount})</span>
             </button>
           )}
         </div>
@@ -110,60 +185,64 @@ export function TaskPanel({
             ))}
           </div>
           <span className={`goal-count-pill tabular ${isPeak ? 'is-peak' : ''}`}>
-            {isPeak ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Sparkles size={11} />
-                {completedCount}/{PEAK_DAILY_GOAL} MAX
-              </span>
-            ) : (
-              `${completedCount}/${PEAK_DAILY_GOAL}`
-            )}
+            {completedCount} / {PEAK_DAILY_GOAL}
           </span>
         </div>
       </div>
 
+      {isToday && todoistError && (
+        <div className="status-banner is-error">
+          <span>{todoistError}</span>
+          <button type="button" className="chip-btn" onClick={onOpenTodoistSettings}>
+            Settings
+          </button>
+        </div>
+      )}
+
       {isToday && yesterdayUnfinishedCount > 0 && !bannerDismissed && (
-        <div className="carryover-banner">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <ArrowRightCircle size={14} color="#ff9f0a" />
+        <div className="status-banner">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ArrowRightCircle size={13} />
             <span>
               {yesterdayUnfinishedCount} unfinished{' '}
               {yesterdayUnfinishedCount === 1 ? 'task' : 'tasks'} from yesterday
             </span>
           </span>
-          <div className="carryover-actions">
-            <button type="button" className="carryover-btn" onClick={onCarryOver}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <button type="button" className="chip-btn" onClick={onCarryOver}>
               Carry over
             </button>
             <button
               type="button"
-              className="carryover-dismiss"
-              aria-label="Dismiss reminder"
+              className="active-task-clear"
+              aria-label="Dismiss"
               onClick={() => setBannerDismissed(true)}
             >
-              <X size={14} />
+              <X size={13} />
             </button>
-          </div>
+          </span>
         </div>
       )}
 
-      <div className="task-list mac-scroll">
+      <div className="task-list apple-scroll">
         {tasks.length === 0 ? (
           <div className="task-empty">
             <div className="task-empty-icon">
-              <ListChecks size={20} />
+              <ListChecks size={19} />
             </div>
             <div className="task-empty-title">
-              {isToday ? 'Ready for today' : `Nothing logged on ${formatFullDate(selectedDateKey)}`}
+              {isToday ? 'A quiet slate for today' : `Nothing logged on ${formatFullDate(selectedDateKey)}`}
             </div>
             <div className="task-empty-sub">
-              Add your first mission below. Completing 5 tasks lights up the heatmap to peak green.
+              Add a task below, or connect your free Todoist Inbox to pull tasks automatically.
+              Finish 5 tasks to light up peak green.
             </div>
           </div>
         ) : (
           tasks.map((task) => {
             const isFocused = activeTaskId === task.id;
             const isEditing = editingId === task.id;
+            const isRitual = routineSet.has(task.text.trim().toLowerCase());
 
             return (
               <div
@@ -180,7 +259,7 @@ export function TaskPanel({
                   className={`task-checkbox ${task.completed ? 'is-checked' : ''}`}
                   onClick={() => onToggleTask(task.id)}
                 >
-                  {task.completed && <Check size={14} strokeWidth={3.2} />}
+                  {task.completed && <Check size={13} strokeWidth={3.2} />}
                 </button>
 
                 <div className="task-text-wrap">
@@ -202,42 +281,57 @@ export function TaskPanel({
                       }}
                     />
                   ) : (
-                    <span
-                      className="task-text"
-                      title="Double-click to edit"
-                      onDoubleClick={() => startEdit(task)}
-                    >
-                      {task.text}
-                    </span>
+                    <>
+                      <span
+                        className="task-text"
+                        title="Double-click to edit"
+                        onDoubleClick={() => {
+                          setEditingId(task.id);
+                          setEditingText(task.text);
+                        }}
+                      >
+                        {task.text}
+                      </span>
+                      {task.source === 'todoist' && (
+                        <span className="inbox-tag" title="Synced with Todoist Inbox">
+                          Inbox
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
 
                 <div className="task-actions">
                   {task.pomodoros > 0 && (
-                    <span
-                      className="task-pomo-count tabular"
-                      title={`${task.pomodoros} Pomodoro ${task.pomodoros === 1 ? 'session' : 'sessions'} completed`}
-                    >
+                    <span className="task-pomo-count tabular" title={`${task.pomodoros} Pomodoro rounds`}>
                       {task.pomodoros}×
                     </span>
                   )}
                   <button
                     type="button"
+                    className={`task-icon-btn ${isRitual ? 'is-active' : ''}`}
+                    aria-label={isRitual ? 'Remove from Daily Rituals' : 'Star as Daily Ritual'}
+                    title={isRitual ? 'Saved Daily Ritual' : 'Star as Daily Ritual'}
+                    onClick={() => onToggleRoutine(task.text)}
+                  >
+                    <Star size={13} fill={isRitual ? 'currentColor' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
                     className={`task-focus-btn ${isFocused ? 'is-active' : ''}`}
-                    title={isFocused ? 'Unlink from Pomodoro timer' : 'Link to Pomodoro timer'}
+                    title={isFocused ? 'Unlink from Pomodoro' : 'Link to Pomodoro'}
                     onClick={() => onSetActiveTask(isFocused ? null : task.id)}
                   >
-                    <Crosshair size={12} />
+                    <Crosshair size={11} />
                     <span>{isFocused ? 'Focused' : 'Focus'}</span>
                   </button>
                   <button
                     type="button"
-                    className="task-delete-btn"
+                    className="task-icon-btn is-delete"
                     aria-label={`Delete "${task.text}"`}
-                    title="Delete task"
                     onClick={() => onDeleteTask(task.id)}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={13} />
                   </button>
                 </div>
               </div>
@@ -247,12 +341,16 @@ export function TaskPanel({
       </div>
 
       <form className="add-task-form" onSubmit={handleSubmit}>
-        <Plus size={16} color="rgba(220,224,236,0.5)" style={{ flexShrink: 0 }} />
+        <Plus size={15} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />
         <input
           ref={inputRef}
           type="text"
           className="add-task-input"
-          placeholder="Add a task… (Press Enter)"
+          placeholder={
+            isToday && todoistConnected && todoistPushEnabled
+              ? 'Add a task… (syncs to Todoist Inbox)'
+              : 'Add a task… (Press N)'
+          }
           value={newTaskText}
           onChange={(e) => setNewTaskText(e.target.value)}
         />
@@ -262,10 +360,10 @@ export function TaskPanel({
           disabled={!newTaskText.trim()}
           aria-label="Add task"
         >
-          <Plus size={15} strokeWidth={2.6} />
+          <Plus size={14} strokeWidth={2.6} />
           <span>Add</span>
         </button>
       </form>
     </section>
   );
-}
+});

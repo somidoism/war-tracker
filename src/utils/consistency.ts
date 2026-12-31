@@ -13,15 +13,15 @@ export function getConsistencyLevel(completedCount: number): ConsistencyLevel {
 export function getLevelLabel(level: ConsistencyLevel): string {
   switch (level) {
     case 0:
-      return 'No tasks';
+      return 'Standby';
     case 1:
-      return 'Warming up';
+      return 'First Blood';
     case 2:
-      return 'Building momentum';
+      return 'Momentum';
     case 3:
-      return 'Strong effort';
+      return 'Locked In';
     case 4:
-      return 'Peak consistency';
+      return 'WAR MODE';
   }
 }
 

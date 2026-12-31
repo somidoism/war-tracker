@@ -1,57 +1,105 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Download, Trash2, Upload, Volume2, VolumeX, X } from 'lucide-react';
-import type { PomodoroSettings } from '../types/tracker';
+import {
+  Download,
+  Inbox,
+  RefreshCw,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { PomodoroSettings, ThemeMode, TodoistConfig } from '../types/tracker';
+import { getActiveTodayKey } from '../utils/date';
+import { SegmentedControl } from './SegmentedControl';
+import type { SegmentedOption } from './SegmentedControl';
 
 interface SettingsModalProps {
   isOpen: boolean;
+  focusTodoist: boolean;
   settings: PomodoroSettings;
+  todoist: TodoistConfig;
+  todoistSyncing: boolean;
   onClose: () => void;
   onUpdateSettings: (partial: Partial<PomodoroSettings>) => void;
+  onUpdateTodoist: (partial: Partial<TodoistConfig>) => void;
+  onConnectAndSyncTodoist: (token: string) => Promise<{ ok: boolean; message: string }>;
+  onDisconnectTodoist: () => void;
   onExportData: () => string;
   onImportData: (json: string) => { ok: boolean; error?: string };
   onResetAllData: () => void;
 }
 
+const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
 export function SettingsModal({
   isOpen,
+  focusTodoist,
   settings,
+  todoist,
+  todoistSyncing,
   onClose,
   onUpdateSettings,
+  onUpdateTodoist,
+  onConnectAndSyncTodoist,
+  onDisconnectTodoist,
   onExportData,
   onImportData,
   onResetAllData,
 }: SettingsModalProps) {
+  const [tokenDraft, setTokenDraft] = useState(todoist.token);
+  const [todoistStatus, setTodoistStatus] = useState<{ text: string; isError?: boolean } | null>(null);
   const [status, setStatus] = useState<{ text: string; isError?: boolean } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const tokenInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setStatus(null);
+      setTodoistStatus(null);
       setConfirmReset(false);
       return;
+    }
+    setTokenDraft(todoist.token);
+    if (focusTodoist) {
+      window.setTimeout(() => tokenInputRef.current?.focus(), 60);
     }
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, focusTodoist, todoist.token, onClose]);
 
   if (!isOpen) return null;
+
+  const handleTestAndSync = async () => {
+    const cleaned = tokenDraft.trim();
+    if (!cleaned) {
+      setTodoistStatus({ text: 'Paste your Todoist API token first.', isError: true });
+      return;
+    }
+    setTodoistStatus(null);
+    const result = await onConnectAndSyncTodoist(cleaned);
+    setTodoistStatus({ text: result.message, isError: !result.ok });
+  };
 
   const handleExport = () => {
     const json = onExportData();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `war-tracker-backup-${stamp}.json`;
+    link.download = `war-tracker-backup-${getActiveTodayKey()}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    setStatus({ text: 'Backup exported successfully.' });
+    setStatus({ text: 'Backup exported (API token excluded for safety).' });
   };
 
   const handleImportChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -60,11 +108,11 @@ export function SettingsModal({
     const reader = new FileReader();
     reader.onload = () => {
       const result = onImportData(String(reader.result ?? ''));
-      if (result.ok) {
-        setStatus({ text: 'Backup restored successfully.' });
-      } else {
-        setStatus({ text: result.error ?? 'Failed to restore backup.', isError: true });
-      }
+      setStatus(
+        result.ok
+          ? { text: 'Backup restored successfully.' }
+          : { text: result.error ?? 'Failed to restore backup.', isError: true }
+      );
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -76,6 +124,7 @@ export function SettingsModal({
       return;
     }
     onResetAllData();
+    setTokenDraft('');
     setConfirmReset(false);
     setStatus({ text: 'All local data cleared.' });
   };
@@ -90,16 +139,109 @@ export function SettingsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card modal-card">
+      <div className="modal-card apple-scroll">
         <div className="modal-header">
           <h2 id="settings-title" className="modal-title">
-            Preferences
+            Settings
           </h2>
-          <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
-            <X size={16} />
+          <button
+            type="button"
+            className="glass-pill-btn is-icon"
+            aria-label="Close settings"
+            onClick={onClose}
+          >
+            <X size={15} />
           </button>
         </div>
 
+        {/* Appearance: Light & Dark ONLY */}
+        <div className="modal-section">
+          <span className="modal-section-label">Appearance</span>
+          <SegmentedControl
+            options={THEME_OPTIONS}
+            value={settings.theme}
+            onChange={(theme) => onUpdateSettings({ theme })}
+            ariaLabel="Choose appearance mode"
+          />
+        </div>
+
+        {/* Todoist Inbox Integration (Free Plan) */}
+        <div className="modal-section">
+          <span className="modal-section-label">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Inbox size={13} />
+              Todoist Inbox Sync (Free Plan)
+            </span>
+            {todoist.token ? (
+              <span style={{ color: 'var(--peak-fg)' }}>Connected</span>
+            ) : (
+              <span>Not connected</span>
+            )}
+          </span>
+          <p className="modal-help">
+            In Todoist: <strong>Settings → Integrations → Developer</strong> → copy your free{' '}
+            <strong>API token</strong>. Stored locally in your browser only. Syncs{' '}
+            <strong>only your Inbox</strong> — never your other project folders.
+          </p>
+          <div className="todoist-input-row">
+            <input
+              ref={tokenInputRef}
+              type="password"
+              className="pill-input"
+              placeholder="Paste Todoist API token…"
+              value={tokenDraft}
+              autoComplete="off"
+              onChange={(e) => setTokenDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleTestAndSync();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="pill-primary-btn"
+              disabled={todoistSyncing || !tokenDraft.trim()}
+              onClick={() => void handleTestAndSync()}
+            >
+              <RefreshCw size={13} className={todoistSyncing ? 'spin' : undefined} />
+              <span>{todoistSyncing ? 'Syncing…' : 'Test & Sync'}</span>
+            </button>
+          </div>
+          <div className="settings-row">
+            <span>Push new War Tracker tasks to Inbox</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={todoist.pushNewTasks}
+              className={`toggle-switch ${todoist.pushNewTasks ? 'is-on' : ''}`}
+              onClick={() => onUpdateTodoist({ pushNewTasks: !todoist.pushNewTasks })}
+            >
+              <span className="toggle-knob" />
+            </button>
+          </div>
+          {todoist.token && (
+            <button
+              type="button"
+              className="modal-action-btn"
+              onClick={() => {
+                onDisconnectTodoist();
+                setTokenDraft('');
+                setTodoistStatus({ text: 'Disconnected from Todoist Inbox.' });
+              }}
+            >
+              Disconnect Todoist
+            </button>
+          )}
+          {todoistStatus && (
+            <div className={`modal-status ${todoistStatus.isError ? 'is-error' : ''}`}>
+              {todoistStatus.text}
+            </div>
+          )}
+        </div>
+
+        {/* Pomodoro Durations */}
         <div className="modal-section">
           <span className="modal-section-label">Pomodoro Durations (minutes)</span>
           <div className="settings-grid-3">
@@ -142,16 +284,13 @@ export function SettingsModal({
           </div>
         </div>
 
+        {/* Audio */}
         <div className="modal-section">
           <span className="modal-section-label">Audio</span>
           <div className="settings-row">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-              {settings.soundEnabled ? (
-                <Volume2 size={16} color="#30d158" />
-              ) : (
-                <VolumeX size={16} color="rgba(255,255,255,0.45)" />
-              )}
-              Completion chime
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {settings.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              Click &amp; completion chimes
             </span>
             <button
               type="button"
@@ -165,11 +304,12 @@ export function SettingsModal({
           </div>
         </div>
 
+        {/* Backup & Reset */}
         <div className="modal-section">
-          <span className="modal-section-label">Data & Backup (Stored Locally)</span>
+          <span className="modal-section-label">Data &amp; Backup (2027–2028 Local)</span>
           <div className="modal-btn-row">
             <button type="button" className="modal-action-btn" onClick={handleExport}>
-              <Download size={15} />
+              <Download size={14} />
               <span>Export JSON</span>
             </button>
             <button
@@ -177,7 +317,7 @@ export function SettingsModal({
               className="modal-action-btn"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload size={15} />
+              <Upload size={14} />
               <span>Import JSON</span>
             </button>
           </div>
@@ -188,19 +328,14 @@ export function SettingsModal({
             style={{ display: 'none' }}
             onChange={handleImportChange}
           />
-          <button
-            type="button"
-            className="modal-action-btn is-danger"
-            onClick={handleReset}
-          >
-            <Trash2 size={15} />
-            <span>{confirmReset ? 'Click again to permanently clear all data' : 'Reset All Data'}</span>
+          <button type="button" className="modal-action-btn is-danger" onClick={handleReset}>
+            <Trash2 size={14} />
+            <span>{confirmReset ? 'Click again to clear all data' : 'Reset All Data'}</span>
           </button>
+          {status && (
+            <div className={`modal-status ${status.isError ? 'is-error' : ''}`}>{status.text}</div>
+          )}
         </div>
-
-        {status && (
-          <div className={`modal-status ${status.isError ? 'is-error' : ''}`}>{status.text}</div>
-        )}
 
         <div className="modal-footer-hints">
           <span>

@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { LayoutMode, PomodoroSettings, Task, TrackerState } from '../types/tracker';
+import type { TodoistTask } from '../services/todoist';
+import type {
+  LayoutMode,
+  PomodoroSettings,
+  Task,
+  ThemeMode,
+  TodoistConfig,
+  TrackerState,
+} from '../types/tracker';
+import { isValidTrackerDateKey } from '../utils/date';
 
-const STORAGE_KEY = 'war_tracker_v1';
+const STORAGE_KEY = 'war_tracker_v2';
 
 export const DEFAULT_SETTINGS: PomodoroSettings = {
   focusMinutes: 25,
@@ -9,15 +18,25 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
   longBreakMinutes: 15,
   soundEnabled: true,
   layoutMode: 'auto',
+  theme: 'light',
+  autoLoadRoutines: true,
+};
+
+export const DEFAULT_TODOIST: TodoistConfig = {
+  token: '',
+  inboxProjectId: '',
+  pushNewTasks: true,
 };
 
 export function createDefaultState(): TrackerState {
   return {
-    version: 1,
+    version: 2,
     userName: 'Louis',
     tasksByDate: {},
     focusMinutesByDate: {},
+    routines: [],
     settings: { ...DEFAULT_SETTINGS },
+    todoist: { ...DEFAULT_TODOIST },
   };
 }
 
@@ -28,10 +47,20 @@ function clampMinutes(value: unknown, fallback: number, min = 1, max = 180): num
 }
 
 function sanitizeLayoutMode(value: unknown): LayoutMode {
-  if (value === 'landscape' || value === 'vertical' || value === 'auto') {
-    return value;
-  }
+  if (value === 'landscape' || value === 'vertical' || value === 'auto') return value;
   return 'auto';
+}
+
+function sanitizeTheme(value: unknown): ThemeMode {
+  if (value === 'dark' || value === 'oled') return 'dark';
+  return 'light';
+}
+
+function createId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function normalizeState(raw: unknown): TrackerState {
@@ -47,7 +76,7 @@ function normalizeState(raw: unknown): TrackerState {
   const tasksByDate: Record<string, Task[]> = {};
   if (obj.tasksByDate && typeof obj.tasksByDate === 'object') {
     for (const [dateKey, list] of Object.entries(obj.tasksByDate as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Array.isArray(list)) continue;
+      if (!isValidTrackerDateKey(dateKey) || !Array.isArray(list)) continue;
       const validTasks: Task[] = [];
       for (const item of list) {
         if (!item || typeof item !== 'object') continue;
@@ -63,6 +92,8 @@ function normalizeState(raw: unknown): TrackerState {
             typeof t.pomodoros === 'number' && Number.isFinite(t.pomodoros) && t.pomodoros >= 0
               ? Math.floor(t.pomodoros)
               : 0,
+          todoistId: typeof t.todoistId === 'string' && t.todoistId ? t.todoistId : undefined,
+          source: t.source === 'todoist' ? 'todoist' : 'local',
         });
       }
       if (validTasks.length > 0) {
@@ -76,11 +107,24 @@ function normalizeState(raw: unknown): TrackerState {
     for (const [dateKey, minutes] of Object.entries(
       obj.focusMinutesByDate as Record<string, unknown>
     )) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+      if (!isValidTrackerDateKey(dateKey)) continue;
       const num = Number(minutes);
       if (Number.isFinite(num) && num > 0) {
         focusMinutesByDate[dateKey] = Math.round(num);
       }
+    }
+  }
+
+  const routines: string[] = [];
+  if (Array.isArray(obj.routines)) {
+    const seen = new Set<string>();
+    for (const item of obj.routines) {
+      if (typeof item !== 'string') continue;
+      const cleaned = item.trim();
+      const key = cleaned.toLowerCase();
+      if (!cleaned || seen.has(key)) continue;
+      seen.add(key);
+      routines.push(cleaned);
     }
   }
 
@@ -104,22 +148,37 @@ function normalizeState(raw: unknown): TrackerState {
         ? rawSettings.soundEnabled
         : DEFAULT_SETTINGS.soundEnabled,
     layoutMode: sanitizeLayoutMode(rawSettings.layoutMode),
+    theme: sanitizeTheme(rawSettings.theme),
+    autoLoadRoutines:
+      typeof rawSettings.autoLoadRoutines === 'boolean'
+        ? rawSettings.autoLoadRoutines
+        : DEFAULT_SETTINGS.autoLoadRoutines,
+  };
+
+  const rawTodoist = (obj.todoist ?? {}) as Record<string, unknown>;
+  const todoist: TodoistConfig = {
+    token: typeof rawTodoist.token === 'string' ? rawTodoist.token.trim() : '',
+    inboxProjectId:
+      typeof rawTodoist.inboxProjectId === 'string' ? rawTodoist.inboxProjectId.trim() : '',
+    pushNewTasks:
+      typeof rawTodoist.pushNewTasks === 'boolean'
+        ? rawTodoist.pushNewTasks
+        : DEFAULT_TODOIST.pushNewTasks,
+    lastSyncedAt:
+      typeof rawTodoist.lastSyncedAt === 'number' && Number.isFinite(rawTodoist.lastSyncedAt)
+        ? rawTodoist.lastSyncedAt
+        : undefined,
   };
 
   return {
-    version: 1,
+    version: 2,
     userName,
     tasksByDate,
     focusMinutesByDate,
+    routines,
     settings,
+    todoist,
   };
-}
-
-function createId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function loadInitialState(): TrackerState {
@@ -140,7 +199,7 @@ export function useTrackerStore() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Storage quota exceeded or unavailable; fail gracefully
+      // Storage full or unavailable
     }
   }, [state]);
 
@@ -152,15 +211,17 @@ export function useTrackerStore() {
     }));
   }, []);
 
-  const addTask = useCallback((dateKey: string, text: string) => {
+  const addTask = useCallback((dateKey: string, text: string): string | null => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
+    const id = createId();
     const newTask: Task = {
-      id: createId(),
+      id,
       text: trimmed,
       completed: false,
       createdAt: Date.now(),
       pomodoros: 0,
+      source: 'local',
     };
     setState((prev) => {
       const existing = prev.tasksByDate[dateKey] ?? [];
@@ -172,26 +233,72 @@ export function useTrackerStore() {
         },
       };
     });
+    return id;
   }, []);
 
-  const toggleTask = useCallback((dateKey: string, taskId: string) => {
+  const attachTodoistId = useCallback((dateKey: string, localTaskId: string, todoistId: string) => {
     setState((prev) => {
       const existing = prev.tasksByDate[dateKey];
       if (!existing) return prev;
-      const updated = existing.map((task) => {
-        if (task.id !== taskId) return task;
-        const completed = !task.completed;
-        return {
-          ...task,
-          completed,
-          completedAt: completed ? Date.now() : undefined,
-        };
-      });
       return {
         ...prev,
         tasksByDate: {
           ...prev.tasksByDate,
-          [dateKey]: updated,
+          [dateKey]: existing.map((task) =>
+            task.id === localTaskId
+              ? { ...task, todoistId: String(todoistId), source: 'todoist' }
+              : task
+          ),
+        },
+      };
+    });
+  }, []);
+
+  const toggleTask = useCallback(
+    (dateKey: string, taskId: string): { nextCompleted: boolean; todoistId?: string } => {
+      let nextCompleted = false;
+      let todoistId: string | undefined;
+
+      setState((prev) => {
+        const existing = prev.tasksByDate[dateKey];
+        if (!existing) return prev;
+        const updated = existing.map((task) => {
+          if (task.id !== taskId) return task;
+          nextCompleted = !task.completed;
+          todoistId = task.todoistId;
+          return {
+            ...task,
+            completed: nextCompleted,
+            completedAt: nextCompleted ? Date.now() : undefined,
+          };
+        });
+        return {
+          ...prev,
+          tasksByDate: {
+            ...prev.tasksByDate,
+            [dateKey]: updated,
+          },
+        };
+      });
+
+      return { nextCompleted, todoistId };
+    },
+    []
+  );
+
+  const completeTask = useCallback((dateKey: string, taskId: string) => {
+    setState((prev) => {
+      const existing = prev.tasksByDate[dateKey];
+      if (!existing) return prev;
+      const target = existing.find((t) => t.id === taskId);
+      if (!target || target.completed) return prev;
+      return {
+        ...prev,
+        tasksByDate: {
+          ...prev.tasksByDate,
+          [dateKey]: existing.map((t) =>
+            t.id === taskId ? { ...t, completed: true, completedAt: Date.now() } : t
+          ),
         },
       };
     });
@@ -215,10 +322,13 @@ export function useTrackerStore() {
     });
   }, []);
 
-  const deleteTask = useCallback((dateKey: string, taskId: string) => {
+  const deleteTask = useCallback((dateKey: string, taskId: string): string | undefined => {
+    let removedTodoistId: string | undefined;
     setState((prev) => {
       const existing = prev.tasksByDate[dateKey];
       if (!existing) return prev;
+      const target = existing.find((t) => t.id === taskId);
+      removedTodoistId = target?.todoistId;
       const filtered = existing.filter((task) => task.id !== taskId);
       const nextTasksByDate = { ...prev.tasksByDate };
       if (filtered.length === 0) {
@@ -231,20 +341,139 @@ export function useTrackerStore() {
         tasksByDate: nextTasksByDate,
       };
     });
+    return removedTodoistId;
+  }, []);
+
+  const syncTodoistInboxTasks = useCallback(
+    (dateKey: string, inboxTasks: TodoistTask[], inboxProjectId: string) => {
+      setState((prev) => {
+        const existing = prev.tasksByDate[dateKey] ?? [];
+        const activeById = new Map(inboxTasks.map((t) => [String(t.id), t]));
+        const matchedIds = new Set<string>();
+
+        const updated: Task[] = existing.map((task) => {
+          if (!task.todoistId) return task;
+          const remote = activeById.get(task.todoistId);
+          if (remote) {
+            matchedIds.add(task.todoistId);
+            return {
+              ...task,
+              text: remote.content,
+              completed: false,
+              completedAt: undefined,
+              source: 'todoist',
+            };
+          }
+          // Linked Todoist task is no longer active in Inbox -> treat as completed!
+          if (!task.completed) {
+            return {
+              ...task,
+              completed: true,
+              completedAt: Date.now(),
+            };
+          }
+          return task;
+        });
+
+        for (const remote of inboxTasks) {
+          const remoteId = String(remote.id);
+          if (matchedIds.has(remoteId)) continue;
+          updated.push({
+            id: createId(),
+            text: remote.content,
+            completed: false,
+            createdAt: Date.now(),
+            pomodoros: 0,
+            todoistId: remoteId,
+            source: 'todoist',
+          });
+        }
+
+        const nextTasksByDate = { ...prev.tasksByDate };
+        if (updated.length > 0) {
+          nextTasksByDate[dateKey] = updated;
+        }
+
+        return {
+          ...prev,
+          tasksByDate: nextTasksByDate,
+          todoist: {
+            ...prev.todoist,
+            inboxProjectId,
+            lastSyncedAt: Date.now(),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const updateTodoistConfig = useCallback((partial: Partial<TodoistConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      todoist: {
+        ...prev.todoist,
+        ...partial,
+      },
+    }));
+  }, []);
+
+  const toggleRoutine = useCallback((text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    const normalized = cleaned.toLowerCase();
+    setState((prev) => {
+      const exists = prev.routines.some((r) => r.toLowerCase() === normalized);
+      return {
+        ...prev,
+        routines: exists
+          ? prev.routines.filter((r) => r.toLowerCase() !== normalized)
+          : [...prev.routines, cleaned],
+      };
+    });
+  }, []);
+
+  const loadRoutinesForDate = useCallback((dateKey: string) => {
+    setState((prev) => {
+      if (prev.routines.length === 0) return prev;
+      const target = prev.tasksByDate[dateKey] ?? [];
+      const existingTexts = new Set(target.map((t) => t.text.trim().toLowerCase()));
+      const additions: Task[] = [];
+      for (const r of prev.routines) {
+        const key = r.trim().toLowerCase();
+        if (!key || existingTexts.has(key)) continue;
+        existingTexts.add(key);
+        additions.push({
+          id: createId(),
+          text: r.trim(),
+          completed: false,
+          createdAt: Date.now(),
+          pomodoros: 0,
+          source: 'local',
+        });
+      }
+      if (additions.length === 0) return prev;
+      return {
+        ...prev,
+        tasksByDate: {
+          ...prev.tasksByDate,
+          [dateKey]: [...target, ...additions],
+        },
+      };
+    });
   }, []);
 
   const incrementTaskPomodoro = useCallback((dateKey: string, taskId: string) => {
     setState((prev) => {
       const existing = prev.tasksByDate[dateKey];
       if (!existing) return prev;
-      const updated = existing.map((task) =>
-        task.id === taskId ? { ...task, pomodoros: task.pomodoros + 1 } : task
-      );
       return {
         ...prev,
         tasksByDate: {
           ...prev.tasksByDate,
-          [dateKey]: updated,
+          [dateKey]: existing.map((task) =>
+            task.id === taskId ? { ...task, pomodoros: task.pomodoros + 1 } : task
+          ),
         },
       };
     });
@@ -283,11 +512,11 @@ export function useTrackerStore() {
           completed: false,
           createdAt: Date.now(),
           pomodoros: 0,
+          source: task.source ?? 'local',
         });
       }
 
       if (additions.length === 0) return prev;
-
       return {
         ...prev,
         tasksByDate: {
@@ -320,12 +549,22 @@ export function useTrackerStore() {
           partial.layoutMode !== undefined
             ? sanitizeLayoutMode(partial.layoutMode)
             : prev.settings.layoutMode,
+        theme:
+          partial.theme !== undefined ? sanitizeTheme(partial.theme) : prev.settings.theme,
       },
     }));
   }, []);
 
+  // Strip secret Todoist token from exported JSON backups so sharing backups is safe
   const exportData = useCallback(() => {
-    return JSON.stringify(state, null, 2);
+    const safeSnapshot = {
+      ...state,
+      todoist: {
+        ...state.todoist,
+        token: '',
+      },
+    };
+    return JSON.stringify(safeSnapshot, null, 2);
   }, [state]);
 
   const importData = useCallback((json: string): { ok: boolean; error?: string } => {
@@ -334,7 +573,15 @@ export function useTrackerStore() {
       if (!parsed || typeof parsed !== 'object') {
         return { ok: false, error: 'Backup file does not contain a valid JSON object.' };
       }
-      setState(normalizeState(parsed));
+      setState((prev) => {
+        const next = normalizeState(parsed);
+        // Preserve active Todoist token if backup didn't include one
+        if (!next.todoist.token && prev.todoist.token) {
+          next.todoist.token = prev.todoist.token;
+          next.todoist.inboxProjectId = prev.todoist.inboxProjectId;
+        }
+        return next;
+      });
       return { ok: true };
     } catch {
       return { ok: false, error: 'Could not parse JSON backup file.' };
@@ -349,9 +596,15 @@ export function useTrackerStore() {
     state,
     setUserName,
     addTask,
+    attachTodoistId,
     toggleTask,
+    completeTask,
     updateTaskText,
     deleteTask,
+    syncTodoistInboxTasks,
+    updateTodoistConfig,
+    toggleRoutine,
+    loadRoutinesForDate,
     incrementTaskPomodoro,
     addFocusMinutes,
     carryOverTasks,

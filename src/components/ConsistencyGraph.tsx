@@ -1,20 +1,20 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { CSSProperties, FocusEvent, MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Flame, Sparkles } from 'lucide-react';
-import type { Task } from '../types/tracker';
+import type { Task, TrackerYear } from '../types/tracker';
 import {
   CONSISTENCY_LEVELS,
   PEAK_DAILY_GOAL,
   getConsistencyLevel,
   getLevelLabel,
 } from '../utils/consistency';
-import { buildYearGrid, countCompleted, formatFullDate } from '../utils/date';
+import { TRACKER_YEARS, buildYearGrid, countCompleted, formatFullDate } from '../utils/date';
+import { SegmentedControl } from './SegmentedControl';
+import type { SegmentedOption } from './SegmentedControl';
 
 interface ConsistencyGraphProps {
-  selectedYear: number;
-  availableYears: number[];
-  onSelectYear: (year: number) => void;
+  selectedYear: TrackerYear;
+  onSelectYear: (year: TrackerYear) => void;
   tasksByDate: Record<string, Task[]>;
   focusMinutesByDate: Record<string, number>;
   todayKey: string;
@@ -36,9 +36,13 @@ const WEEKDAY_LABELS = [
   { row: 6, label: 'Fri' },
 ];
 
-export function ConsistencyGraph({
+const YEAR_OPTIONS: readonly SegmentedOption<`${TrackerYear}`>[] = TRACKER_YEARS.map((y) => ({
+  value: `${y}` as `${TrackerYear}`,
+  label: `${y}`,
+}));
+
+export const ConsistencyGraph = memo(function ConsistencyGraph({
   selectedYear,
-  availableYears,
   onSelectYear,
   tasksByDate,
   focusMinutesByDate,
@@ -67,66 +71,60 @@ export function ConsistencyGraph({
     return { totalCompleted, activeDays, peakDays };
   }, [selectedYear, tasksByDate]);
 
-  const handleCellEnter = (
-    event: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>,
-    dateKey: string,
-    count: number
-  ) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const clampedX = Math.min(window.innerWidth - 125, Math.max(125, rect.left + rect.width / 2));
-    const y = rect.top - 10;
-    setTooltip({
-      dateKey,
-      count,
-      focusMinutes: focusMinutesByDate[dateKey] ?? 0,
-      x: clampedX,
-      y,
-    });
-  };
+  const handleCellEnter = useCallback(
+    (
+      event: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>,
+      dateKey: string,
+      count: number
+    ) => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const clampedX = Math.min(window.innerWidth - 130, Math.max(130, rect.left + rect.width / 2));
+      setTooltip({
+        dateKey,
+        count,
+        focusMinutes: focusMinutesByDate[dateKey] ?? 0,
+        x: clampedX,
+        y: rect.top - 10,
+      });
+    },
+    [focusMinutesByDate]
+  );
 
-  const gridStyle = {
-    '--weeks-count': yearGrid.weeks.length,
-  } as CSSProperties;
+  const handleYearChange = useCallback(
+    (val: `${TrackerYear}`) => {
+      onSelectYear(Number(val) as TrackerYear);
+    },
+    [onSelectYear]
+  );
+
+  const gridStyle = useMemo(
+    () => ({ '--weeks-count': yearGrid.weeks.length }) as CSSProperties,
+    [yearGrid.weeks.length]
+  );
 
   return (
-    <section className="glass-card heatmap-card" aria-label="Consistency heatmap">
+    <section className="glass-card heatmap-card" aria-label="2027–2028 consistency heatmap">
       <div className="heatmap-header">
         <div className="heatmap-title-group">
           <h2 className="heatmap-title tabular">
             {yearStats.totalCompleted} {yearStats.totalCompleted === 1 ? 'task' : 'tasks'} completed in{' '}
             {selectedYear}
           </h2>
-          <div className="heatmap-badges">
-            <span className="mini-badge tabular">
-              <Flame size={12} color="#ff9f0a" />
-              {yearStats.activeDays} active {yearStats.activeDays === 1 ? 'day' : 'days'}
-            </span>
-            <span className={`mini-badge tabular ${yearStats.peakDays > 0 ? 'is-green' : ''}`}>
-              <Sparkles size={12} color={yearStats.peakDays > 0 ? '#39d353' : 'rgba(255,255,255,0.4)'} />
-              {yearStats.peakDays} peak (5+)
-            </span>
-          </div>
+          <span className={`soft-badge tabular ${yearStats.peakDays > 0 ? 'is-green' : ''}`}>
+            {yearStats.peakDays} peak {yearStats.peakDays === 1 ? 'day' : 'days'} (5+)
+          </span>
         </div>
 
-        <div className="year-selector" role="tablist" aria-label="Select year">
-          {availableYears.map((year) => (
-            <button
-              key={year}
-              type="button"
-              role="tab"
-              aria-selected={year === selectedYear}
-              className={`year-btn tabular ${year === selectedYear ? 'is-active' : ''}`}
-              onClick={() => onSelectYear(year)}
-            >
-              {year}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={YEAR_OPTIONS}
+          value={`${selectedYear}` as `${TrackerYear}`}
+          onChange={handleYearChange}
+          ariaLabel="Select year"
+        />
       </div>
 
       <div className="heatmap-body">
         <div className="heatmap-grid-layout" style={gridStyle}>
-          {/* Month Labels */}
           <div className="heatmap-months" aria-hidden="true">
             {yearGrid.monthLabels.map((month) => (
               <span
@@ -139,7 +137,6 @@ export function ConsistencyGraph({
             ))}
           </div>
 
-          {/* Weekday Labels */}
           <div className="heatmap-weekdays" aria-hidden="true">
             {WEEKDAY_LABELS.map((item) => (
               <span
@@ -152,7 +149,6 @@ export function ConsistencyGraph({
             ))}
           </div>
 
-          {/* 53-Week × 7-Day Grid */}
           <div className="heatmap-weeks" onMouseLeave={() => setTooltip(null)}>
             {yearGrid.weeks.map((week, weekIdx) => (
               <div key={weekIdx} className="heatmap-week-col">
@@ -174,7 +170,7 @@ export function ConsistencyGraph({
                       className={`heatmap-cell level-${level} ${isToday ? 'is-today' : ''} ${
                         isSelected ? 'is-selected' : ''
                       } ${isFuture && completedCount === 0 ? 'is-future' : ''}`}
-                      aria-label={`${formatFullDate(cell.dateKey)}: ${completedCount} completed tasks`}
+                      aria-label={`${formatFullDate(cell.dateKey)}: ${completedCount} completed`}
                       onMouseEnter={(e) => handleCellEnter(e, cell.dateKey, completedCount)}
                       onFocus={(e) => handleCellEnter(e, cell.dateKey, completedCount)}
                       onBlur={() => setTooltip(null)}
@@ -191,7 +187,7 @@ export function ConsistencyGraph({
       <div className="heatmap-footer">
         <div className="heatmap-rule-note">
           <span className="legend-swatch level-4" aria-hidden="true" />
-          <span>5+ tasks completed in a day lights up peak green • Click any day to inspect</span>
+          <span>5+ tasks completed unlocks peak green · 2027–2028</span>
         </div>
         <div className="heatmap-legend" aria-label="Consistency intensity legend">
           <span>Less</span>
@@ -199,7 +195,7 @@ export function ConsistencyGraph({
             <span
               key={level}
               className={`legend-swatch level-${level}`}
-              title={`${getLevelLabel(level)}${level === 4 ? ' (5+ tasks)' : level === 3 ? ' (3–4 tasks)' : level === 2 ? ' (2 tasks)' : level === 1 ? ' (1 task)' : ' (0 tasks)'}`}
+              title={`${getLevelLabel(level)} (${level === 4 ? '5+' : level === 3 ? '3–4' : level})`}
             />
           ))}
           <span>More</span>
@@ -227,13 +223,13 @@ export function ConsistencyGraph({
             <div className="tooltip-date">{formatFullDate(tooltip.dateKey)}</div>
             <div className="tooltip-meta tabular">
               {tooltip.count >= PEAK_DAILY_GOAL
-                ? 'Peak consistency reached'
+                ? 'Peak green reached'
                 : `${PEAK_DAILY_GOAL - tooltip.count} more for peak green`}
-              {tooltip.focusMinutes > 0 ? ` • ${tooltip.focusMinutes}m focused` : ''}
+              {tooltip.focusMinutes > 0 ? ` · ${tooltip.focusMinutes}m focused` : ''}
             </div>
           </div>,
           document.body
         )}
     </section>
   );
-}
+});

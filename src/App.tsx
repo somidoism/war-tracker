@@ -5,24 +5,41 @@ import { HeaderBar } from './components/HeaderBar';
 import { PomodoroPanel } from './components/PomodoroPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { TaskPanel } from './components/TaskPanel';
-import { usePomodoro } from './hooks/usePomodoro';
 import { useTrackerStore } from './hooks/useTrackerStore';
 import {
+  closeTodoistTask,
+  createInboxTask,
+  deleteTodoistTask,
+  fetchInboxTasks,
+  reopenTodoistTask,
+} from './services/todoist';
+import type { TrackerYear } from './types/tracker';
+import { PEAK_DAILY_GOAL } from './utils/consistency';
+import {
+  TRACKER_YEARS,
   calculateStreaks,
   countCompleted,
-  getTodayKey,
-  getYesterdayKey,
-  parseDateKey,
+  getActiveTodayKey,
+  getPreviousDateKey,
 } from './utils/date';
+import { playCheckSound, playPeakUnlockSound } from './utils/sound';
+
+const AUTO_SYNC_THROTTLE_MS = 30_000;
 
 export function App() {
   const {
     state,
     setUserName,
     addTask,
+    attachTodoistId,
     toggleTask,
+    completeTask,
     updateTaskText,
     deleteTask,
+    syncTodoistInboxTasks,
+    updateTodoistConfig,
+    toggleRoutine,
+    loadRoutinesForDate,
     incrementTaskPomodoro,
     addFocusMinutes,
     carryOverTasks,
@@ -32,58 +49,112 @@ export function App() {
     resetAllData,
   } = useTrackerStore();
 
-  const [todayKey, setTodayKey] = useState<string>(() => getTodayKey());
-  const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getTodayKey());
-  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+  const [todayKey, setTodayKey] = useState<string>(() => getActiveTodayKey());
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getActiveTodayKey());
+  const [selectedYear, setSelectedYear] = useState<TrackerYear>(() => {
+    const yr = Number(getActiveTodayKey().slice(0, 4));
+    return (TRACKER_YEARS.includes(yr as TrackerYear) ? yr : 2027) as TrackerYear;
+  });
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focusTodoist, setFocusTodoist] = useState(false);
 
+  const [todoistSyncing, setTodoistSyncing] = useState(false);
+  const [todoistError, setTodoistError] = useState<string | null>(null);
+  const lastSyncAttemptRef = useRef(0);
   const addTaskInputRef = useRef<HTMLInputElement>(null);
 
-  // Keep todayKey fresh if left open past midnight
+  // Sync monochrome theme onto <html>
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', state.settings.theme);
+  }, [state.settings.theme]);
+
+  // Keep todayKey fresh past midnight
   useEffect(() => {
     const id = window.setInterval(() => {
-      const current = getTodayKey();
-      if (current !== todayKey) {
-        setTodayKey(current);
-      }
+      const current = getActiveTodayKey();
+      if (current !== todayKey) setTodayKey(current);
     }, 60_000);
     return () => window.clearInterval(id);
   }, [todayKey]);
 
-  const handleFocusComplete = useCallback(
-    (minutes: number) => {
-      addFocusMinutes(todayKey, minutes);
-      if (activeTaskId) {
-        // Increment pomodoro count on whichever date holds the linked task
-        for (const [dateKey, list] of Object.entries(state.tasksByDate)) {
-          if (list.some((task) => task.id === activeTaskId)) {
-            incrementTaskPomodoro(dateKey, activeTaskId);
-            break;
-          }
+  // Global N shortcut focuses add-task input
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (settingsOpen) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
+      if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        addTaskInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [settingsOpen]);
+
+  // Sync ONLY Todoist Inbox tasks into Today
+  const runTodoistSync = useCallback(
+    async (
+      tokenOverride?: string,
+      force = false
+    ): Promise<{ ok: boolean; message: string }> => {
+      const token = (tokenOverride ?? state.todoist.token).trim();
+      if (!token) {
+        return { ok: false, message: 'No Todoist API token configured.' };
+      }
+
+      const now = Date.now();
+      if (!force && now - lastSyncAttemptRef.current < AUTO_SYNC_THROTTLE_MS) {
+        return { ok: true, message: 'Already synced recently.' };
+      }
+      lastSyncAttemptRef.current = now;
+
+      setTodoistSyncing(true);
+      setTodoistError(null);
+      try {
+        const knownId = tokenOverride && tokenOverride !== state.todoist.token
+          ? undefined
+          : state.todoist.inboxProjectId || undefined;
+        const result = await fetchInboxTasks(token, knownId);
+        if (tokenOverride && tokenOverride !== state.todoist.token) {
+          updateTodoistConfig({ token, inboxProjectId: result.inboxProjectId });
         }
+        syncTodoistInboxTasks(todayKey, result.tasks, result.inboxProjectId);
+        return {
+          ok: true,
+          message: `Connected · Synced ${result.tasks.length} Inbox ${
+            result.tasks.length === 1 ? 'task' : 'tasks'
+          }.`,
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to sync Todoist Inbox.';
+        setTodoistError(msg);
+        return { ok: false, message: msg };
+      } finally {
+        setTodoistSyncing(false);
       }
     },
-    [addFocusMinutes, todayKey, activeTaskId, state.tasksByDate, incrementTaskPomodoro]
+    [
+      state.todoist.token,
+      state.todoist.inboxProjectId,
+      todayKey,
+      syncTodoistInboxTasks,
+      updateTodoistConfig,
+    ]
   );
 
-  const pomodoro = usePomodoro({
-    settings: state.settings,
-    onFocusComplete: handleFocusComplete,
-  });
-
-  // Available years: current, previous two, plus any years with saved tasks
-  const availableYears = useMemo(() => {
-    const currentYear = parseDateKey(todayKey).getFullYear();
-    const set = new Set<number>([currentYear, currentYear - 1, currentYear - 2]);
-    for (const dateKey of Object.keys(state.tasksByDate)) {
-      const year = Number(dateKey.slice(0, 4));
-      if (Number.isFinite(year) && year >= 2000 && year <= 2100) {
-        set.add(year);
-      }
-    }
-    return Array.from(set).sort((a, b) => b - a);
-  }, [todayKey, state.tasksByDate]);
+  // Auto-sync on mount & on window focus when connected (throttled >= 30s)
+  useEffect(() => {
+    if (!state.todoist.token) return;
+    void runTodoistSync(undefined, false);
+    const handleFocus = () => {
+      void runTodoistSync(undefined, false);
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [state.todoist.token, runTodoistSync]);
 
   const streaks = useMemo(
     () => calculateStreaks(state.tasksByDate, todayKey),
@@ -95,26 +166,30 @@ export function App() {
     [state.tasksByDate, todayKey]
   );
 
-  const yearTotalCompleted = useMemo(() => {
+  const yearStats = useMemo(() => {
     const prefix = `${selectedYear}-`;
     let total = 0;
+    let peakDays = 0;
     for (const [key, list] of Object.entries(state.tasksByDate)) {
-      if (key.startsWith(prefix)) total += countCompleted(list);
+      if (!key.startsWith(prefix)) continue;
+      const c = countCompleted(list);
+      total += c;
+      if (c >= PEAK_DAILY_GOAL) peakDays += 1;
     }
-    return total;
+    return { total, peakDays };
   }, [selectedYear, state.tasksByDate]);
 
   const selectedTasks = state.tasksByDate[selectedDateKey] ?? [];
-  const yesterdayKey = getYesterdayKey();
+  const previousKey = useMemo(() => getPreviousDateKey(todayKey), [todayKey]);
+
   const yesterdayUnfinishedCount = useMemo(() => {
-    const yTasks = state.tasksByDate[yesterdayKey] ?? [];
+    if (!previousKey) return 0;
+    const prevTasks = state.tasksByDate[previousKey] ?? [];
     const todayTexts = new Set(
       (state.tasksByDate[todayKey] ?? []).map((t) => t.text.trim().toLowerCase())
     );
-    return yTasks.filter(
-      (t) => !t.completed && !todayTexts.has(t.text.trim().toLowerCase())
-    ).length;
-  }, [state.tasksByDate, yesterdayKey, todayKey]);
+    return prevTasks.filter((t) => !t.completed && !todayTexts.has(t.text.trim().toLowerCase())).length;
+  }, [state.tasksByDate, previousKey, todayKey]);
 
   const activeTask = useMemo(() => {
     if (!activeTaskId) return null;
@@ -125,51 +200,139 @@ export function App() {
     return null;
   }, [activeTaskId, state.tasksByDate]);
 
-  // Clear activeTaskId if that task gets deleted
   useEffect(() => {
-    if (activeTaskId && !activeTask) {
-      setActiveTaskId(null);
-    }
+    if (activeTaskId && !activeTask) setActiveTaskId(null);
   }, [activeTaskId, activeTask]);
 
-  // Global keyboard shortcuts (Space toggles timer, N focuses new task)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (settingsOpen) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      const isTyping = tag === 'input' || tag === 'textarea' || Boolean(target?.isContentEditable);
-      if (isTyping) return;
-
-      if (e.code === 'Space' && tag !== 'button') {
-        e.preventDefault();
-        pomodoro.toggleStartPause();
-      } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        addTaskInputRef.current?.focus();
+  const handleAddTask = useCallback(
+    (text: string) => {
+      const localId = addTask(selectedDateKey, text);
+      if (
+        localId &&
+        selectedDateKey === todayKey &&
+        state.todoist.token &&
+        state.todoist.pushNewTasks
+      ) {
+        createInboxTask(state.todoist.token, text)
+          .then((created) => {
+            if (created?.id) attachTodoistId(selectedDateKey, localId, String(created.id));
+          })
+          .catch((err) => {
+            setTodoistError(err instanceof Error ? err.message : 'Could not push task to Todoist.');
+          });
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [settingsOpen, pomodoro]);
+    },
+    [
+      addTask,
+      selectedDateKey,
+      todayKey,
+      state.todoist.token,
+      state.todoist.pushNewTasks,
+      attachTodoistId,
+    ]
+  );
+
+  const handleToggleTask = useCallback(
+    (taskId: string) => {
+      const prevCount = countCompleted(state.tasksByDate[selectedDateKey]);
+      const { nextCompleted, todoistId } = toggleTask(selectedDateKey, taskId);
+      if (state.settings.soundEnabled && nextCompleted) {
+        if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
+        else playCheckSound();
+      }
+      if (todoistId && state.todoist.token) {
+        const op = nextCompleted ? closeTodoistTask : reopenTodoistTask;
+        op(state.todoist.token, todoistId).catch((err) => {
+          setTodoistError(err instanceof Error ? err.message : 'Failed to update task in Todoist.');
+        });
+      }
+    },
+    [
+      selectedDateKey,
+      state.tasksByDate,
+      state.settings.soundEnabled,
+      state.todoist.token,
+      toggleTask,
+    ]
+  );
+
+  const handleDeleteTask = useCallback(
+    (taskId: string) => {
+      const removedTodoistId = deleteTask(selectedDateKey, taskId);
+      if (removedTodoistId && state.todoist.token) {
+        deleteTodoistTask(state.todoist.token, removedTodoistId).catch((err) => {
+          setTodoistError(err instanceof Error ? err.message : 'Failed to delete task in Todoist.');
+        });
+      }
+    },
+    [selectedDateKey, state.todoist.token, deleteTask]
+  );
+
+  const handleFocusComplete = useCallback(
+    (minutes: number) => {
+      addFocusMinutes(todayKey, minutes);
+      if (activeTaskId) {
+        for (const [dateKey, list] of Object.entries(state.tasksByDate)) {
+          if (list.some((task) => task.id === activeTaskId)) {
+            incrementTaskPomodoro(dateKey, activeTaskId);
+            break;
+          }
+        }
+      }
+    },
+    [addFocusMinutes, todayKey, activeTaskId, state.tasksByDate, incrementTaskPomodoro]
+  );
+
+  const handleCompleteActiveTask = useCallback(() => {
+    if (!activeTaskId) return;
+    for (const [dateKey, list] of Object.entries(state.tasksByDate)) {
+      const target = list.find((t) => t.id === activeTaskId);
+      if (target && !target.completed) {
+        const prevCount = countCompleted(list);
+        completeTask(dateKey, activeTaskId);
+        if (state.settings.soundEnabled) {
+          if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
+          else playCheckSound();
+        }
+        if (target.todoistId && state.todoist.token) {
+          closeTodoistTask(state.todoist.token, target.todoistId).catch((err) => {
+            setTodoistError(err instanceof Error ? err.message : 'Failed to close task in Todoist.');
+          });
+        }
+        break;
+      }
+    }
+  }, [activeTaskId, state.tasksByDate, state.settings.soundEnabled, state.todoist.token, completeTask]);
 
   const handleSelectDate = useCallback((dateKey: string) => {
     setSelectedDateKey(dateKey);
-    const year = Number(dateKey.slice(0, 4));
-    if (Number.isFinite(year)) {
-      setSelectedYear(year);
-    }
+    const yr = Number(dateKey.slice(0, 4));
+    if (yr === 2027 || yr === 2028) setSelectedYear(yr);
   }, []);
 
   const handleBackToToday = useCallback(() => {
     setSelectedDateKey(todayKey);
-    setSelectedYear(parseDateKey(todayKey).getFullYear());
+    const yr = Number(todayKey.slice(0, 4));
+    setSelectedYear((yr === 2028 ? 2028 : 2027) as TrackerYear);
   }, [todayKey]);
+
+  const handleToggleTheme = useCallback(() => {
+    updateSettings({ theme: state.settings.theme === 'light' ? 'dark' : 'light' });
+  }, [state.settings.theme, updateSettings]);
+
+  const handleOpenSettings = useCallback((openTodoist = false) => {
+    setFocusTodoist(openTodoist);
+    setSettingsOpen(true);
+  }, []);
+
+  const handleDisconnectTodoist = useCallback(() => {
+    updateTodoistConfig({ token: '', inboxProjectId: '', lastSyncedAt: undefined });
+    setTodoistError(null);
+  }, [updateTodoistConfig]);
 
   return (
     <>
       <div className="ambient-backdrop" aria-hidden="true" />
-
       <DesktopGuard />
 
       <main className="app-shell" data-layout={state.settings.layoutMode}>
@@ -179,17 +342,19 @@ export function App() {
           todayKey={todayKey}
           todayCompleted={todayCompleted}
           todayFocusMinutes={state.focusMinutesByDate[todayKey] ?? 0}
-          yearTotalCompleted={yearTotalCompleted}
+          yearTotalCompleted={yearStats.total}
+          yearPeakDays={yearStats.peakDays}
           selectedYear={selectedYear}
           streaks={streaks}
           layoutMode={state.settings.layoutMode}
+          theme={state.settings.theme}
           onChangeLayout={(layoutMode) => updateSettings({ layoutMode })}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onToggleTheme={handleToggleTheme}
+          onOpenSettings={() => handleOpenSettings(false)}
         />
 
         <ConsistencyGraph
           selectedYear={selectedYear}
-          availableYears={availableYears}
           onSelectYear={setSelectedYear}
           tasksByDate={state.tasksByDate}
           focusMinutesByDate={state.focusMinutesByDate}
@@ -203,42 +368,52 @@ export function App() {
             selectedDateKey={selectedDateKey}
             todayKey={todayKey}
             tasks={selectedTasks}
+            routines={state.routines}
             yesterdayUnfinishedCount={yesterdayUnfinishedCount}
             activeTaskId={activeTaskId}
+            todoistConnected={Boolean(state.todoist.token)}
+            todoistPushEnabled={state.todoist.pushNewTasks}
+            todoistSyncing={todoistSyncing}
+            todoistError={todoistError}
+            todoistLastSyncedAt={state.todoist.lastSyncedAt}
             inputRef={addTaskInputRef}
-            onAddTask={(text) => addTask(selectedDateKey, text)}
-            onToggleTask={(taskId) => toggleTask(selectedDateKey, taskId)}
-            onUpdateTaskText={(taskId, text) => updateTaskText(selectedDateKey, taskId, text)}
-            onDeleteTask={(taskId) => deleteTask(selectedDateKey, taskId)}
+            onAddTask={handleAddTask}
+            onToggleTask={handleToggleTask}
+            onUpdateTaskText={(id, text) => updateTaskText(selectedDateKey, id, text)}
+            onDeleteTask={handleDeleteTask}
+            onToggleRoutine={toggleRoutine}
+            onLoadRoutines={() => loadRoutinesForDate(selectedDateKey)}
             onSetActiveTask={setActiveTaskId}
             onBackToToday={handleBackToToday}
-            onCarryOver={() => carryOverTasks(yesterdayKey, todayKey)}
+            onCarryOver={() => previousKey && carryOverTasks(previousKey, todayKey)}
+            onSyncTodoist={() => void runTodoistSync(undefined, true)}
+            onOpenTodoistSettings={() => handleOpenSettings(true)}
           />
 
           <PomodoroPanel
-            mode={pomodoro.mode}
-            secondsLeft={pomodoro.secondsLeft}
-            progress={pomodoro.progress}
-            isRunning={pomodoro.isRunning}
-            completedCycles={pomodoro.completedCycles}
-            soundEnabled={state.settings.soundEnabled}
+            settings={state.settings}
+            settingsOpen={settingsOpen}
             activeTask={activeTask}
-            onToggleStartPause={pomodoro.toggleStartPause}
-            onReset={pomodoro.reset}
-            onSkip={pomodoro.skip}
-            onSwitchMode={pomodoro.switchMode}
-            onAdjustMinutes={pomodoro.adjustMinutes}
+            onFocusComplete={handleFocusComplete}
             onToggleSound={() => updateSettings({ soundEnabled: !state.settings.soundEnabled })}
+            onUpdateFocusMinutes={(focusMinutes) => updateSettings({ focusMinutes })}
             onClearActiveTask={() => setActiveTaskId(null)}
+            onCompleteActiveTask={handleCompleteActiveTask}
           />
         </div>
       </main>
 
       <SettingsModal
         isOpen={settingsOpen}
+        focusTodoist={focusTodoist}
         settings={state.settings}
+        todoist={state.todoist}
+        todoistSyncing={todoistSyncing}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
+        onUpdateTodoist={updateTodoistConfig}
+        onConnectAndSyncTodoist={(token) => runTodoistSync(token, true)}
+        onDisconnectTodoist={handleDisconnectTodoist}
         onExportData={exportData}
         onImportData={importData}
         onResetAllData={resetAllData}

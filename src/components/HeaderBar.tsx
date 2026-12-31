@@ -1,19 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  CheckCircle2,
-  Clock,
-  Flame,
-  Monitor,
-  MonitorSmartphone,
-  Pencil,
-  RectangleVertical,
-  Settings,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
-import type { LayoutMode, StreakStats } from '../types/tracker';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Monitor, MonitorSmartphone, Moon, Pencil, RectangleVertical, Settings, Sun } from 'lucide-react';
+import type { LayoutMode, StreakStats, ThemeMode, TrackerYear } from '../types/tracker';
 import { PEAK_DAILY_GOAL } from '../utils/consistency';
 import { formatFullDate, formatMinutesCompact, getGreeting } from '../utils/date';
+import { SegmentedControl } from './SegmentedControl';
+import type { SegmentedOption } from './SegmentedControl';
 
 interface HeaderBarProps {
   userName: string;
@@ -22,24 +13,36 @@ interface HeaderBarProps {
   todayCompleted: number;
   todayFocusMinutes: number;
   yearTotalCompleted: number;
-  selectedYear: number;
+  yearPeakDays: number;
+  selectedYear: TrackerYear;
   streaks: StreakStats;
   layoutMode: LayoutMode;
+  theme: ThemeMode;
   onChangeLayout: (mode: LayoutMode) => void;
+  onToggleTheme: () => void;
   onOpenSettings: () => void;
 }
 
-export function HeaderBar({
+const LAYOUT_OPTIONS: readonly SegmentedOption<LayoutMode>[] = [
+  { value: 'auto', label: 'Auto', icon: <MonitorSmartphone size={12} />, title: 'Auto detect orientation' },
+  { value: 'landscape', label: 'Wide', icon: <Monitor size={12} />, title: 'Wide desktop layout' },
+  { value: 'vertical', label: 'Vertical', icon: <RectangleVertical size={12} />, title: 'Vertical portrait layout' },
+];
+
+export const HeaderBar = memo(function HeaderBar({
   userName,
   onRename,
   todayKey,
   todayCompleted,
   todayFocusMinutes,
   yearTotalCompleted,
+  yearPeakDays,
   selectedYear,
   streaks,
   layoutMode,
+  theme,
   onChangeLayout,
+  onToggleTheme,
   onOpenSettings,
 }: HeaderBarProps) {
   const [isEditingName, setIsEditingName] = useState(false);
@@ -59,11 +62,8 @@ export function HeaderBar({
 
   const commitName = () => {
     const trimmed = draftName.trim();
-    if (trimmed) {
-      onRename(trimmed);
-    } else {
-      setDraftName(userName);
-    }
+    if (trimmed) onRename(trimmed);
+    else setDraftName(userName);
     setIsEditingName(false);
   };
 
@@ -103,123 +103,79 @@ export function HeaderBar({
                 onClick={() => setIsEditingName(true)}
               >
                 <span>{userName}</span>
-                <Pencil size={14} className="greeting-name-pencil" />
+                <Pencil size={13} className="greeting-name-pencil" />
               </button>
             )}
           </h1>
           <div className="greeting-subtitle">
-            <span className="brand-dot" aria-hidden="true" />
-            <span style={{ fontWeight: 600, color: 'rgba(245,246,250,0.85)' }}>War Tracker</span>
-            <span aria-hidden="true">•</span>
+            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>War Tracker</span>
+            <span aria-hidden="true">·</span>
             <span className="tabular">{formatFullDate(todayKey)}</span>
           </div>
         </div>
 
         <div className="header-controls">
-          <div className="header-telemetry-pills">
-            <div className="telemetry-pill tabular" title={`Longest streak: ${streaks.longestStreak} days`}>
-              <Flame size={15} color={streaks.currentStreak > 0 ? '#ff9f0a' : 'rgba(255,255,255,0.4)'} />
-              <span>{streaks.currentStreak}d</span>
-              <span className="telemetry-pill-muted">streak</span>
-            </div>
-
-            <div
-              className={`telemetry-pill tabular ${isPeakToday ? 'is-peak' : ''}`}
-              title="Complete 5 tasks today to reach peak green"
-            >
-              {isPeakToday ? (
-                <Sparkles size={15} color="#39d353" />
-              ) : (
-                <CheckCircle2 size={15} color="#30d158" />
-              )}
-              <span>
-                {todayCompleted}/{PEAK_DAILY_GOAL}
-              </span>
-              <span className="telemetry-pill-muted">today</span>
-            </div>
-
-            <div className="telemetry-pill tabular" title="Focused Pomodoro time today">
-              <Clock size={14} color="#64d2ff" />
-              <span>{formatMinutesCompact(todayFocusMinutes)}</span>
-            </div>
+          <div className="inline-meta-pill tabular" aria-label="Today summary">
+            <span title={`Best streak: ${streaks.longestStreak} days`}>{streaks.currentStreak}d streak</span>
+            <span className="inline-meta-sep" aria-hidden="true">·</span>
+            <span className={isPeakToday ? 'inline-meta-peak' : ''}>
+              {todayCompleted}/{PEAK_DAILY_GOAL} {isPeakToday ? 'peak' : 'today'}
+            </span>
+            <span className="inline-meta-sep" aria-hidden="true">·</span>
+            <span className="inline-meta-muted">{formatMinutesCompact(todayFocusMinutes)}</span>
           </div>
 
-          <div className="layout-switcher" role="group" aria-label="Monitor layout">
-            <button
-              type="button"
-              className={`layout-btn ${layoutMode === 'auto' ? 'is-active' : ''}`}
-              title="Auto detect wide or vertical monitor"
-              onClick={() => onChangeLayout('auto')}
-            >
-              <MonitorSmartphone size={13} />
-              <span>Auto</span>
-            </button>
-            <button
-              type="button"
-              className={`layout-btn ${layoutMode === 'landscape' ? 'is-active' : ''}`}
-              title="Landscape desktop layout"
-              onClick={() => onChangeLayout('landscape')}
-            >
-              <Monitor size={13} />
-              <span>Wide</span>
-            </button>
-            <button
-              type="button"
-              className={`layout-btn ${layoutMode === 'vertical' ? 'is-active' : ''}`}
-              title="Vertical portrait monitor layout"
-              onClick={() => onChangeLayout('vertical')}
-            >
-              <RectangleVertical size={13} />
-              <span>Vertical</span>
-            </button>
-          </div>
+          <SegmentedControl
+            options={LAYOUT_OPTIONS}
+            value={layoutMode}
+            onChange={onChangeLayout}
+            ariaLabel="Monitor layout mode"
+            glass
+          />
 
           <button
             type="button"
-            className="icon-btn"
+            className="glass-pill-btn"
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            onClick={onToggleTheme}
+          >
+            {theme === 'light' ? <Sun size={14} /> : <Moon size={14} />}
+            <span>{theme === 'light' ? 'Light' : 'Dark'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="glass-pill-btn is-icon"
             aria-label="Open settings"
-            title="Settings & backups"
+            title="Settings & Todoist Inbox"
             onClick={onOpenSettings}
           >
-            <Settings size={17} />
+            <Settings size={15} />
           </button>
         </div>
       </div>
 
-      {/* WatchOS/VisionOS 4-tile telemetry bento strip shown in Vertical Monitor mode */}
-      <div className="vertical-bento-strip" aria-label="Daily telemetry summary">
-        <div className="bento-tile glass-card">
-          <div className="bento-label">
-            <span>Streak</span>
-            <Flame size={14} color={streaks.currentStreak > 0 ? '#ff9f0a' : 'rgba(255,255,255,0.35)'} />
+      {/* Serene Liquid Glass 4-Card Strip (Vertical Monitor Mode) */}
+      <div className="vertical-stats-strip" aria-label="Daily summary">
+        <div className="glass-card stat-card">
+          <span className="stat-card-label">Streak</span>
+          <div className="stat-card-value tabular">
+            {streaks.currentStreak} {streaks.currentStreak === 1 ? 'day' : 'days'}
           </div>
-          <div className="bento-value-row tabular">
-            <span className="bento-value">{streaks.currentStreak}</span>
-            <span className="bento-unit">{streaks.currentStreak === 1 ? 'day' : 'days'}</span>
-          </div>
-          <div className="bento-sub tabular">Best: {streaks.longestStreak}d</div>
+          <div className="stat-card-sub tabular">Best: {streaks.longestStreak}d</div>
         </div>
 
-        <div className="bento-tile glass-card">
-          <div className="bento-label">
-            <span>Today Goal</span>
-            {isPeakToday ? (
-              <Sparkles size={14} color="#39d353" />
-            ) : (
-              <CheckCircle2 size={14} color="#30d158" />
-            )}
+        <div className="glass-card stat-card">
+          <span className="stat-card-label">Today Goal</span>
+          <div className={`stat-card-value tabular ${isPeakToday ? 'is-peak' : ''}`}>
+            {todayCompleted} / {PEAK_DAILY_GOAL}
           </div>
-          <div className="bento-value-row tabular">
-            <span className="bento-value" style={{ color: isPeakToday ? '#39d353' : undefined }}>
-              {todayCompleted}
-            </span>
-            <span className="bento-unit">/ {PEAK_DAILY_GOAL}</span>
-          </div>
-          <div className="bento-bar" aria-hidden="true">
+          <div className="stat-card-bar" aria-hidden="true">
             {Array.from({ length: PEAK_DAILY_GOAL }).map((_, i) => (
               <span
                 key={i}
-                className={`bento-bar-seg ${
+                className={`stat-card-seg ${
                   i < todayCompleted ? (isPeakToday ? 'is-peak' : 'is-filled') : ''
                 }`}
               />
@@ -227,29 +183,20 @@ export function HeaderBar({
           </div>
         </div>
 
-        <div className="bento-tile glass-card">
-          <div className="bento-label">
-            <span>Focus Time</span>
-            <Clock size={14} color="#64d2ff" />
-          </div>
-          <div className="bento-value-row tabular">
-            <span className="bento-value">{formatMinutesCompact(todayFocusMinutes)}</span>
-          </div>
-          <div className="bento-sub">Logged today</div>
+        <div className="glass-card stat-card">
+          <span className="stat-card-label">Focus Time</span>
+          <div className="stat-card-value tabular">{formatMinutesCompact(todayFocusMinutes)}</div>
+          <div className="stat-card-sub">Logged today</div>
         </div>
 
-        <div className="bento-tile glass-card">
-          <div className="bento-label">
-            <span>{selectedYear} Total</span>
-            <Trophy size={14} color="#ffd60a" />
+        <div className="glass-card stat-card">
+          <span className="stat-card-label">{selectedYear} Total</span>
+          <div className="stat-card-value tabular">{yearTotalCompleted}</div>
+          <div className="stat-card-sub tabular">
+            {yearPeakDays} peak {yearPeakDays === 1 ? 'day' : 'days'}
           </div>
-          <div className="bento-value-row tabular">
-            <span className="bento-value">{yearTotalCompleted}</span>
-            <span className="bento-unit">done</span>
-          </div>
-          <div className="bento-sub tabular">Peak streak: {streaks.peakStreak}d</div>
         </div>
       </div>
     </header>
   );
-}
+});
