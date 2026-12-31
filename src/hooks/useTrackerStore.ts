@@ -170,12 +170,18 @@ function normalizeState(raw: unknown): TrackerState {
         : undefined,
   };
 
+  const lastAutoLoadedDate =
+    typeof obj.lastAutoLoadedDate === 'string' && isValidTrackerDateKey(obj.lastAutoLoadedDate)
+      ? obj.lastAutoLoadedDate
+      : undefined;
+
   return {
     version: 2,
     userName,
     tasksByDate,
     focusMinutesByDate,
     routines,
+    lastAutoLoadedDate,
     settings,
     todoist,
   };
@@ -254,37 +260,28 @@ export function useTrackerStore() {
     });
   }, []);
 
-  const toggleTask = useCallback(
-    (dateKey: string, taskId: string): { nextCompleted: boolean; todoistId?: string } => {
-      let nextCompleted = false;
-      let todoistId: string | undefined;
-
-      setState((prev) => {
-        const existing = prev.tasksByDate[dateKey];
-        if (!existing) return prev;
-        const updated = existing.map((task) => {
-          if (task.id !== taskId) return task;
-          nextCompleted = !task.completed;
-          todoistId = task.todoistId;
-          return {
-            ...task,
-            completed: nextCompleted,
-            completedAt: nextCompleted ? Date.now() : undefined,
-          };
-        });
+  const toggleTask = useCallback((dateKey: string, taskId: string): void => {
+    setState((prev) => {
+      const existing = prev.tasksByDate[dateKey];
+      if (!existing) return prev;
+      const updated = existing.map((task) => {
+        if (task.id !== taskId) return task;
+        const nextCompleted = !task.completed;
         return {
-          ...prev,
-          tasksByDate: {
-            ...prev.tasksByDate,
-            [dateKey]: updated,
-          },
+          ...task,
+          completed: nextCompleted,
+          completedAt: nextCompleted ? Date.now() : undefined,
         };
       });
-
-      return { nextCompleted, todoistId };
-    },
-    []
-  );
+      return {
+        ...prev,
+        tasksByDate: {
+          ...prev.tasksByDate,
+          [dateKey]: updated,
+        },
+      };
+    });
+  }, []);
 
   const completeTask = useCallback((dateKey: string, taskId: string) => {
     setState((prev) => {
@@ -322,13 +319,10 @@ export function useTrackerStore() {
     });
   }, []);
 
-  const deleteTask = useCallback((dateKey: string, taskId: string): string | undefined => {
-    let removedTodoistId: string | undefined;
+  const deleteTask = useCallback((dateKey: string, taskId: string): void => {
     setState((prev) => {
       const existing = prev.tasksByDate[dateKey];
       if (!existing) return prev;
-      const target = existing.find((t) => t.id === taskId);
-      removedTodoistId = target?.todoistId;
       const filtered = existing.filter((task) => task.id !== taskId);
       const nextTasksByDate = { ...prev.tasksByDate };
       if (filtered.length === 0) {
@@ -341,11 +335,15 @@ export function useTrackerStore() {
         tasksByDate: nextTasksByDate,
       };
     });
-    return removedTodoistId;
   }, []);
 
   const syncTodoistInboxTasks = useCallback(
-    (dateKey: string, inboxTasks: TodoistTask[], inboxProjectId: string) => {
+    (
+      dateKey: string,
+      inboxTasks: TodoistTask[],
+      inboxProjectId: string,
+      ignoreIds?: Set<string>
+    ) => {
       setState((prev) => {
         const existing = prev.tasksByDate[dateKey] ?? [];
         const activeById = new Map(inboxTasks.map((t) => [String(t.id), t]));
@@ -353,6 +351,10 @@ export function useTrackerStore() {
 
         const updated: Task[] = existing.map((task) => {
           if (!task.todoistId) return task;
+          if (ignoreIds?.has(task.todoistId)) {
+            matchedIds.add(task.todoistId);
+            return task;
+          }
           const remote = activeById.get(task.todoistId);
           if (remote) {
             matchedIds.add(task.todoistId);
@@ -364,7 +366,7 @@ export function useTrackerStore() {
               source: 'todoist',
             };
           }
-          // Linked Todoist task is no longer active in Inbox -> treat as completed!
+          // Linked Todoist task is no longer active in Inbox -> treat as completed
           if (!task.completed) {
             return {
               ...task,
@@ -377,7 +379,23 @@ export function useTrackerStore() {
 
         for (const remote of inboxTasks) {
           const remoteId = String(remote.id);
-          if (matchedIds.has(remoteId)) continue;
+          if (matchedIds.has(remoteId) || ignoreIds?.has(remoteId)) continue;
+
+          // Avoid duplicates: link to an existing unlinked incomplete local task with matching text
+          const normalized = remote.content.trim().toLowerCase();
+          const localMatchIdx = updated.findIndex(
+            (t) => !t.todoistId && !t.completed && t.text.trim().toLowerCase() === normalized
+          );
+          if (localMatchIdx !== -1) {
+            updated[localMatchIdx] = {
+              ...updated[localMatchIdx],
+              todoistId: remoteId,
+              source: 'todoist',
+            };
+            matchedIds.add(remoteId);
+            continue;
+          }
+
           updated.push({
             id: createId(),
             text: remote.content,
@@ -458,6 +476,37 @@ export function useTrackerStore() {
         tasksByDate: {
           ...prev.tasksByDate,
           [dateKey]: [...target, ...additions],
+        },
+      };
+    });
+  }, []);
+
+  const autoLoadRoutinesIfNeeded = useCallback((dateKey: string) => {
+    setState((prev) => {
+      if (!prev.settings.autoLoadRoutines) return prev;
+      if (prev.routines.length === 0) return prev;
+      if (prev.lastAutoLoadedDate === dateKey) return prev;
+      const existing = prev.tasksByDate[dateKey] ?? [];
+      if (existing.length > 0) {
+        return { ...prev, lastAutoLoadedDate: dateKey };
+      }
+      const additions: Task[] = prev.routines
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .map((text) => ({
+          id: createId(),
+          text,
+          completed: false,
+          createdAt: Date.now(),
+          pomodoros: 0,
+          source: 'local',
+        }));
+      return {
+        ...prev,
+        lastAutoLoadedDate: dateKey,
+        tasksByDate: {
+          ...prev.tasksByDate,
+          [dateKey]: additions,
         },
       };
     });
@@ -605,6 +654,7 @@ export function useTrackerStore() {
     updateTodoistConfig,
     toggleRoutine,
     loadRoutinesForDate,
+    autoLoadRoutinesIfNeeded,
     incrementTaskPomodoro,
     addFocusMinutes,
     carryOverTasks,

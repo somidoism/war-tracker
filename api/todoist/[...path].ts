@@ -33,9 +33,12 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     return;
   }
 
+  // Parse subpath primarily from incoming URL pathname (works on Vite/Vercel and Next.js)
+  const incomingUrl = new URL(req.url ?? '/', 'http://localhost');
+  const fromPath = incomingUrl.pathname.replace(/^\/api\/todoist\/?/, '').replace(/^\/+/, '');
   const rawPath = req.query?.path;
   const pathSegments = Array.isArray(rawPath) ? rawPath : rawPath ? [rawPath] : [];
-  const subpath = pathSegments.join('/').replace(/^\/+/, '');
+  const subpath = fromPath || pathSegments.join('/').replace(/^\/+/, '');
 
   if (!ALLOWED_PATH.test(subpath)) {
     res.setHeader('Content-Type', 'application/json');
@@ -51,8 +54,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     return;
   }
 
-  // Forward original query string except Next/Vercel catch-all "path" parameter
-  const incomingUrl = new URL(req.url ?? '/', 'http://localhost');
+  // Forward original query string except catch-all "path" parameter
   incomingUrl.searchParams.delete('path');
   const queryString = incomingUrl.search;
   const targetUrl = `${TODOIST_API_BASE}/${subpath}${queryString}`;

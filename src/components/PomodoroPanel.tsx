@@ -61,6 +61,7 @@ export const PomodoroPanel = memo(function PomodoroPanel({
     reset,
     skip,
     switchMode,
+    selectFocusDuration,
   } = usePomodoro({
     settings,
     onFocusComplete,
@@ -263,7 +264,7 @@ export const PomodoroPanel = memo(function PomodoroPanel({
                   className={`preset-btn tabular ${settings.focusMinutes === mins ? 'is-active' : ''}`}
                   onClick={() => {
                     onUpdateFocusMinutes(mins);
-                    if (mode !== 'focus') switchMode('focus');
+                    selectFocusDuration(mins);
                   }}
                 >
                   {mins}m

@@ -2,12 +2,13 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Monitor, MonitorSmartphone, Moon, Pencil, RectangleVertical, Settings, Sun } from 'lucide-react';
 import type { LayoutMode, StreakStats, ThemeMode, TrackerYear } from '../types/tracker';
 import { PEAK_DAILY_GOAL } from '../utils/consistency';
-import { formatFullDate, formatMinutesCompact, getGreeting } from '../utils/date';
+import { formatFullDate, formatMinutesCompact } from '../utils/date';
 import { SegmentedControl } from './SegmentedControl';
 import type { SegmentedOption } from './SegmentedControl';
 
 interface HeaderBarProps {
   userName: string;
+  greeting: string;
   onRename: (name: string) => void;
   todayKey: string;
   todayCompleted: number;
@@ -31,6 +32,7 @@ const LAYOUT_OPTIONS: readonly SegmentedOption<LayoutMode>[] = [
 
 export const HeaderBar = memo(function HeaderBar({
   userName,
+  greeting,
   onRename,
   todayKey,
   todayCompleted,
@@ -68,7 +70,6 @@ export const HeaderBar = memo(function HeaderBar({
   };
 
   const isPeakToday = todayCompleted >= PEAK_DAILY_GOAL;
-  const greeting = getGreeting();
 
   return (
     <header className="header-section">

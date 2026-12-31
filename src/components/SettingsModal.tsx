@@ -56,6 +56,10 @@ export function SettingsModal({
   const [status, setStatus] = useState<{ text: string; isError?: boolean } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const [focusDraft, setFocusDraft] = useState(String(settings.focusMinutes));
+  const [shortDraft, setShortDraft] = useState(String(settings.shortBreakMinutes));
+  const [longDraft, setLongDraft] = useState(String(settings.longBreakMinutes));
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tokenInputRef = useRef<HTMLInputElement>(null);
 
@@ -67,6 +71,9 @@ export function SettingsModal({
       return;
     }
     setTokenDraft(todoist.token);
+    setFocusDraft(String(settings.focusMinutes));
+    setShortDraft(String(settings.shortBreakMinutes));
+    setLongDraft(String(settings.longBreakMinutes));
     if (focusTodoist) {
       window.setTimeout(() => tokenInputRef.current?.focus(), 60);
     }
@@ -75,7 +82,24 @@ export function SettingsModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, focusTodoist, todoist.token, onClose]);
+  }, [isOpen, focusTodoist, todoist.token, onClose, settings.focusMinutes, settings.shortBreakMinutes, settings.longBreakMinutes]);
+
+  const commitDuration = (
+    key: 'focusMinutes' | 'shortBreakMinutes' | 'longBreakMinutes',
+    raw: string,
+    min: number,
+    max: number,
+    setDraft: (v: string) => void
+  ) => {
+    const parsed = parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(settings[key]));
+      return;
+    }
+    const clamped = Math.min(max, Math.max(min, parsed));
+    setDraft(String(clamped));
+    onUpdateSettings({ [key]: clamped });
+  };
 
   if (!isOpen) return null;
 
@@ -253,8 +277,21 @@ export function SettingsModal({
                 type="number"
                 min={1}
                 max={120}
-                value={settings.focusMinutes}
-                onChange={(e) => onUpdateSettings({ focusMinutes: Number(e.target.value) })}
+                value={focusDraft}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFocusDraft(val);
+                  const parsed = parseInt(val, 10);
+                  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 120) {
+                    onUpdateSettings({ focusMinutes: parsed });
+                  }
+                }}
+                onBlur={() => commitDuration('focusMinutes', focusDraft, 1, 120, setFocusDraft)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  }
+                }}
               />
             </div>
             <div className="settings-field">
@@ -265,8 +302,21 @@ export function SettingsModal({
                 type="number"
                 min={1}
                 max={60}
-                value={settings.shortBreakMinutes}
-                onChange={(e) => onUpdateSettings({ shortBreakMinutes: Number(e.target.value) })}
+                value={shortDraft}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setShortDraft(val);
+                  const parsed = parseInt(val, 10);
+                  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 60) {
+                    onUpdateSettings({ shortBreakMinutes: parsed });
+                  }
+                }}
+                onBlur={() => commitDuration('shortBreakMinutes', shortDraft, 1, 60, setShortDraft)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  }
+                }}
               />
             </div>
             <div className="settings-field">
@@ -277,16 +327,41 @@ export function SettingsModal({
                 type="number"
                 min={1}
                 max={90}
-                value={settings.longBreakMinutes}
-                onChange={(e) => onUpdateSettings({ longBreakMinutes: Number(e.target.value) })}
+                value={longDraft}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLongDraft(val);
+                  const parsed = parseInt(val, 10);
+                  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 90) {
+                    onUpdateSettings({ longBreakMinutes: parsed });
+                  }
+                }}
+                onBlur={() => commitDuration('longBreakMinutes', longDraft, 1, 90, setLongDraft)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  }
+                }}
               />
             </div>
           </div>
         </div>
 
-        {/* Audio */}
+        {/* Audio & Daily Rituals */}
         <div className="modal-section">
-          <span className="modal-section-label">Audio</span>
+          <span className="modal-section-label">Preferences</span>
+          <div className="settings-row">
+            <span>Auto-load Daily Rituals on new day</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.autoLoadRoutines}
+              className={`toggle-switch ${settings.autoLoadRoutines ? 'is-on' : ''}`}
+              onClick={() => onUpdateSettings({ autoLoadRoutines: !settings.autoLoadRoutines })}
+            >
+              <span className="toggle-knob" />
+            </button>
+          </div>
           <div className="settings-row">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               {settings.soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}

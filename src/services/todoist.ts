@@ -167,6 +167,19 @@ export async function createInboxTask(token: string, content: string): Promise<T
   });
 }
 
+export async function updateTodoistTaskContent(
+  token: string,
+  taskId: string,
+  content: string
+): Promise<void> {
+  const trimmed = content.trim();
+  if (!trimmed) return;
+  await todoistFetch<unknown>(`/tasks/${encodeURIComponent(taskId)}`, token, {
+    method: 'POST',
+    body: JSON.stringify({ content: trimmed }),
+  });
+}
+
 export async function closeTodoistTask(token: string, taskId: string): Promise<void> {
   await todoistFetch<void>(`/tasks/${encodeURIComponent(taskId)}/close`, token, {
     method: 'POST',

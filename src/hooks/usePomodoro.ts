@@ -207,6 +207,16 @@ export function usePomodoro({ settings, onFocusComplete }: UsePomodoroOptions) {
     });
   }, [isRunning]);
 
+  const selectFocusDuration = useCallback((minutes: number) => {
+    const safeMinutes = Math.min(120, Math.max(1, Math.round(minutes)));
+    const nextSeconds = safeMinutes * 60;
+    endTimeRef.current = null;
+    setIsRunning(false);
+    setMode('focus');
+    setTotalSeconds(nextSeconds);
+    setSecondsLeft(nextSeconds);
+  }, []);
+
   const progress = totalSeconds > 0 ? Math.min(1, Math.max(0, (totalSeconds - secondsLeft) / totalSeconds)) : 0;
 
   return {
@@ -220,6 +230,7 @@ export function usePomodoro({ settings, onFocusComplete }: UsePomodoroOptions) {
     reset,
     skip,
     switchMode,
+    selectFocusDuration,
     adjustMinutes,
   };
 }

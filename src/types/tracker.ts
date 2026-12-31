@@ -40,6 +40,7 @@ export interface TrackerState {
   tasksByDate: Record<string, Task[]>;
   focusMinutesByDate: Record<string, number>;
   routines: string[];
+  lastAutoLoadedDate?: string;
   settings: PomodoroSettings;
   todoist: TodoistConfig;
 }

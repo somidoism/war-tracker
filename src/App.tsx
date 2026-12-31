@@ -12,6 +12,7 @@ import {
   deleteTodoistTask,
   fetchInboxTasks,
   reopenTodoistTask,
+  updateTodoistTaskContent,
 } from './services/todoist';
 import type { TrackerYear } from './types/tracker';
 import { PEAK_DAILY_GOAL } from './utils/consistency';
@@ -20,6 +21,7 @@ import {
   calculateStreaks,
   countCompleted,
   getActiveTodayKey,
+  getGreeting,
   getPreviousDateKey,
 } from './utils/date';
 import { playCheckSound, playPeakUnlockSound } from './utils/sound';
@@ -40,6 +42,7 @@ export function App() {
     updateTodoistConfig,
     toggleRoutine,
     loadRoutinesForDate,
+    autoLoadRoutinesIfNeeded,
     incrementTaskPomodoro,
     addFocusMinutes,
     carryOverTasks,
@@ -50,6 +53,7 @@ export function App() {
   } = useTrackerStore();
 
   const [todayKey, setTodayKey] = useState<string>(() => getActiveTodayKey());
+  const [greeting, setGreeting] = useState<string>(() => getGreeting());
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getActiveTodayKey());
   const [selectedYear, setSelectedYear] = useState<TrackerYear>(() => {
     const yr = Number(getActiveTodayKey().slice(0, 4));
@@ -62,21 +66,64 @@ export function App() {
   const [todoistSyncing, setTodoistSyncing] = useState(false);
   const [todoistError, setTodoistError] = useState<string | null>(null);
   const lastSyncAttemptRef = useRef(0);
+  const inFlightSyncRef = useRef(false);
+  const pendingTodoistIdsRef = useRef<Set<string>>(new Set());
+  const todayKeyRef = useRef(todayKey);
+  const selectedDateKeyRef = useRef(selectedDateKey);
   const addTaskInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync monochrome theme onto <html>
+  useEffect(() => {
+    todayKeyRef.current = todayKey;
+  }, [todayKey]);
+
+  useEffect(() => {
+    selectedDateKeyRef.current = selectedDateKey;
+  }, [selectedDateKey]);
+
+  // Sync monochrome theme & theme-color meta tag onto <html>
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.settings.theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', state.settings.theme === 'dark' ? '#090a0d' : '#f2f3f7');
   }, [state.settings.theme]);
 
-  // Keep todayKey fresh past midnight
+  // Auto-load starred Daily Rituals once per new day when enabled and day is empty
   useEffect(() => {
-    const id = window.setInterval(() => {
-      const current = getActiveTodayKey();
-      if (current !== todayKey) setTodayKey(current);
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, [todayKey]);
+    autoLoadRoutinesIfNeeded(todayKey);
+  }, [todayKey, state.settings.autoLoadRoutines, state.routines.length, autoLoadRoutinesIfNeeded]);
+
+  // Live clock check: rolls Today forward at midnight, wake-from-sleep, or tab focus
+  const refreshClock = useCallback(() => {
+    const nextGreeting = getGreeting();
+    setGreeting((prev) => (prev === nextGreeting ? prev : nextGreeting));
+
+    const current = getActiveTodayKey();
+    const prevToday = todayKeyRef.current;
+    if (current !== prevToday) {
+      todayKeyRef.current = current;
+      setTodayKey(current);
+      if (selectedDateKeyRef.current === prevToday) {
+        selectedDateKeyRef.current = current;
+        setSelectedDateKey(current);
+        const yr = Number(current.slice(0, 4));
+        if (yr === 2027 || yr === 2028) setSelectedYear(yr);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(refreshClock, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshClock();
+    };
+    window.addEventListener('focus', refreshClock);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', refreshClock);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshClock]);
 
   // Global N shortcut focuses add-task input
   useEffect(() => {
@@ -105,11 +152,16 @@ export function App() {
         return { ok: false, message: 'No Todoist API token configured.' };
       }
 
+      if (inFlightSyncRef.current) {
+        return { ok: true, message: 'Sync already in progress.' };
+      }
+
       const now = Date.now();
       if (!force && now - lastSyncAttemptRef.current < AUTO_SYNC_THROTTLE_MS) {
         return { ok: true, message: 'Already synced recently.' };
       }
       lastSyncAttemptRef.current = now;
+      inFlightSyncRef.current = true;
 
       setTodoistSyncing(true);
       setTodoistError(null);
@@ -121,7 +173,12 @@ export function App() {
         if (tokenOverride && tokenOverride !== state.todoist.token) {
           updateTodoistConfig({ token, inboxProjectId: result.inboxProjectId });
         }
-        syncTodoistInboxTasks(todayKey, result.tasks, result.inboxProjectId);
+        syncTodoistInboxTasks(
+          todayKey,
+          result.tasks,
+          result.inboxProjectId,
+          new Set(pendingTodoistIdsRef.current)
+        );
         return {
           ok: true,
           message: `Connected · Synced ${result.tasks.length} Inbox ${
@@ -133,6 +190,7 @@ export function App() {
         setTodoistError(msg);
         return { ok: false, message: msg };
       } finally {
+        inFlightSyncRef.current = false;
         setTodoistSyncing(false);
       }
     },
@@ -234,17 +292,30 @@ export function App() {
 
   const handleToggleTask = useCallback(
     (taskId: string) => {
-      const prevCount = countCompleted(state.tasksByDate[selectedDateKey]);
-      const { nextCompleted, todoistId } = toggleTask(selectedDateKey, taskId);
+      const list = state.tasksByDate[selectedDateKey] ?? [];
+      const target = list.find((t) => t.id === taskId);
+      if (!target) return;
+
+      const prevCount = countCompleted(list);
+      const nextCompleted = !target.completed;
+      const todoistId = target.todoistId;
+
+      toggleTask(selectedDateKey, taskId);
+
       if (state.settings.soundEnabled && nextCompleted) {
         if (prevCount + 1 === PEAK_DAILY_GOAL) playPeakUnlockSound();
         else playCheckSound();
       }
       if (todoistId && state.todoist.token) {
+        pendingTodoistIdsRef.current.add(todoistId);
         const op = nextCompleted ? closeTodoistTask : reopenTodoistTask;
-        op(state.todoist.token, todoistId).catch((err) => {
-          setTodoistError(err instanceof Error ? err.message : 'Failed to update task in Todoist.');
-        });
+        op(state.todoist.token, todoistId)
+          .catch((err) => {
+            setTodoistError(err instanceof Error ? err.message : 'Failed to update task in Todoist.');
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(todoistId);
+          });
       }
     },
     [
@@ -256,16 +327,42 @@ export function App() {
     ]
   );
 
-  const handleDeleteTask = useCallback(
-    (taskId: string) => {
-      const removedTodoistId = deleteTask(selectedDateKey, taskId);
-      if (removedTodoistId && state.todoist.token) {
-        deleteTodoistTask(state.todoist.token, removedTodoistId).catch((err) => {
-          setTodoistError(err instanceof Error ? err.message : 'Failed to delete task in Todoist.');
-        });
+  const handleUpdateTaskText = useCallback(
+    (taskId: string, text: string) => {
+      const target = (state.tasksByDate[selectedDateKey] ?? []).find((t) => t.id === taskId);
+      updateTaskText(selectedDateKey, taskId, text);
+      const todoistId = target?.todoistId;
+      if (todoistId && state.todoist.token) {
+        pendingTodoistIdsRef.current.add(todoistId);
+        updateTodoistTaskContent(state.todoist.token, todoistId, text)
+          .catch((err) => {
+            setTodoistError(err instanceof Error ? err.message : 'Failed to rename task in Todoist.');
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(todoistId);
+          });
       }
     },
-    [selectedDateKey, state.todoist.token, deleteTask]
+    [selectedDateKey, state.tasksByDate, state.todoist.token, updateTaskText]
+  );
+
+  const handleDeleteTask = useCallback(
+    (taskId: string) => {
+      const target = (state.tasksByDate[selectedDateKey] ?? []).find((t) => t.id === taskId);
+      const removedTodoistId = target?.todoistId;
+      deleteTask(selectedDateKey, taskId);
+      if (removedTodoistId && state.todoist.token) {
+        pendingTodoistIdsRef.current.add(removedTodoistId);
+        deleteTodoistTask(state.todoist.token, removedTodoistId)
+          .catch((err) => {
+            setTodoistError(err instanceof Error ? err.message : 'Failed to delete task in Todoist.');
+          })
+          .finally(() => {
+            pendingTodoistIdsRef.current.delete(removedTodoistId);
+          });
+      }
+    },
+    [selectedDateKey, state.tasksByDate, state.todoist.token, deleteTask]
   );
 
   const handleFocusComplete = useCallback(
@@ -295,9 +392,15 @@ export function App() {
           else playCheckSound();
         }
         if (target.todoistId && state.todoist.token) {
-          closeTodoistTask(state.todoist.token, target.todoistId).catch((err) => {
-            setTodoistError(err instanceof Error ? err.message : 'Failed to close task in Todoist.');
-          });
+          const todoistId = target.todoistId;
+          pendingTodoistIdsRef.current.add(todoistId);
+          closeTodoistTask(state.todoist.token, todoistId)
+            .catch((err) => {
+              setTodoistError(err instanceof Error ? err.message : 'Failed to close task in Todoist.');
+            })
+            .finally(() => {
+              pendingTodoistIdsRef.current.delete(todoistId);
+            });
         }
         break;
       }
@@ -338,6 +441,7 @@ export function App() {
       <main className="app-shell" data-layout={state.settings.layoutMode}>
         <HeaderBar
           userName={state.userName}
+          greeting={greeting}
           onRename={setUserName}
           todayKey={todayKey}
           todayCompleted={todayCompleted}
@@ -379,7 +483,7 @@ export function App() {
             inputRef={addTaskInputRef}
             onAddTask={handleAddTask}
             onToggleTask={handleToggleTask}
-            onUpdateTaskText={(id, text) => updateTaskText(selectedDateKey, id, text)}
+            onUpdateTaskText={handleUpdateTaskText}
             onDeleteTask={handleDeleteTask}
             onToggleRoutine={toggleRoutine}
             onLoadRoutines={() => loadRoutinesForDate(selectedDateKey)}
