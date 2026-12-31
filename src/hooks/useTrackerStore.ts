@@ -342,40 +342,64 @@ export function useTrackerStore() {
       dateKey: string,
       inboxTasks: TodoistTask[],
       inboxProjectId: string,
-      ignoreIds?: Set<string>
+      options?: {
+        ignoreIds?: Set<string>;
+        completedIds?: Set<string>;
+        removedIds?: Set<string>;
+      }
     ) => {
+      const ignoreIds = options?.ignoreIds;
+      const completedIds = options?.completedIds;
+      const removedIds = options?.removedIds;
+
       setState((prev) => {
         const existing = prev.tasksByDate[dateKey] ?? [];
         const activeById = new Map(inboxTasks.map((t) => [String(t.id), t]));
         const matchedIds = new Set<string>();
+        const updated: Task[] = [];
 
-        const updated: Task[] = existing.map((task) => {
-          if (!task.todoistId) return task;
+        for (const task of existing) {
+          if (!task.todoistId) {
+            updated.push(task);
+            continue;
+          }
           if (ignoreIds?.has(task.todoistId)) {
             matchedIds.add(task.todoistId);
-            return task;
+            updated.push(task);
+            continue;
           }
           const remote = activeById.get(task.todoistId);
           if (remote) {
             matchedIds.add(task.todoistId);
-            return {
+            updated.push({
               ...task,
               text: remote.content,
               completed: false,
               completedAt: undefined,
               source: 'todoist',
-            };
+            });
+            continue;
           }
-          // Linked Todoist task is no longer active in Inbox -> treat as completed
-          if (!task.completed) {
-            return {
+          // Missing from active Inbox:
+          // - If already marked completed locally earlier today, keep it completed.
+          if (task.completed) {
+            updated.push(task);
+            continue;
+          }
+          // - Only mark completed if Todoist positively confirmed completion!
+          if (completedIds?.has(task.todoistId)) {
+            updated.push({
               ...task,
               completed: true,
               completedAt: Date.now(),
-            };
+            });
+            continue;
           }
-          return task;
-        });
+          // - Deleted, moved out of Inbox, or unconfirmed: remove cleanly (never fake-complete!)
+          if (removedIds?.has(task.todoistId) || !completedIds) {
+            continue;
+          }
+        }
 
         for (const remote of inboxTasks) {
           const remoteId = String(remote.id);
@@ -410,6 +434,8 @@ export function useTrackerStore() {
         const nextTasksByDate = { ...prev.tasksByDate };
         if (updated.length > 0) {
           nextTasksByDate[dateKey] = updated;
+        } else {
+          delete nextTasksByDate[dateKey];
         }
 
         return {

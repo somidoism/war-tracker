@@ -3,7 +3,8 @@
 
 const TODOIST_API_BASE = 'https://api.todoist.com/api/v1';
 
-const ALLOWED_PATH = /^(projects|tasks(\/[A-Za-z0-9_-]+(\/(close|reopen))?)?)$/;
+const ALLOWED_PATH =
+  /^(projects|tasks(\/completed\/by_completion_date|\/[A-Za-z0-9_-]+(\/(close|reopen))?)?)$/;
 
 interface ServerlessRequest {
   method?: string;

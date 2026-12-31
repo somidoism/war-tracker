@@ -159,12 +159,170 @@ export async function fetchInboxTasks(
 /**
  * Omitting project_id in POST /tasks places the new task directly in Todoist Inbox.
  */
-export async function createInboxTask(token: string, content: string): Promise<TodoistTask> {
+export async function createInboxTask(
+  token: string,
+  content: string,
+  inboxProjectId?: string
+): Promise<TodoistTask> {
   const trimmed = content.trim();
+  const payload: Record<string, string> = { content: trimmed };
+  if (inboxProjectId?.trim()) {
+    payload.project_id = inboxProjectId.trim();
+  }
   return todoistFetch<TodoistTask>('/tasks', token, {
     method: 'POST',
-    body: JSON.stringify({ content: trimmed }),
+    body: JSON.stringify(payload),
   });
+}
+
+interface CompletedItem {
+  id?: string | number;
+  task_id?: string | number;
+  project_id?: string | number;
+}
+
+/**
+ * Fetches IDs of tasks completed within the last 36 hours (safely inside
+ * Todoist Free plan's 7-day history window). Returns an empty Set if the
+ * endpoint is unavailable or restricted.
+ */
+export async function fetchRecentlyCompletedIds(
+  token: string,
+  inboxProjectId: string
+): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const now = Date.now();
+  const since = new Date(now - 36 * 60 * 60 * 1000).toISOString();
+  const until = new Date(now + 5 * 60 * 1000).toISOString();
+  const params = new URLSearchParams({ since, until });
+
+  try {
+    const data = await todoistFetch<unknown>(
+      `/tasks/completed/by_completion_date?${params.toString()}`,
+      token
+    );
+    const rawItems: CompletedItem[] = Array.isArray(data)
+      ? (data as CompletedItem[])
+      : data && typeof data === 'object'
+        ? Array.isArray((data as { items?: unknown }).items)
+          ? ((data as { items: CompletedItem[] }).items)
+          : Array.isArray((data as { results?: unknown }).results)
+            ? ((data as { results: CompletedItem[] }).results)
+            : []
+        : [];
+
+    for (const item of rawItems) {
+      if (item.project_id !== undefined && String(item.project_id) !== String(inboxProjectId)) {
+        continue;
+      }
+      const rawId = item.task_id ?? item.id;
+      if (rawId !== undefined && rawId !== null && String(rawId)) {
+        ids.add(String(rawId));
+      }
+    }
+  } catch {
+    // Gracefully fall back to per-task inspection below
+  }
+
+  return ids;
+}
+
+/**
+ * Probes a single Todoist task ID that disappeared from active Inbox.
+ * Returns 'completed' ONLY when positively confirmed completed; otherwise 'removed'
+ * so deleted or moved tasks NEVER falsely count toward today's green heatmap.
+ */
+export async function inspectMissingTodoistTask(
+  token: string,
+  taskId: string,
+  inboxProjectId: string
+): Promise<'completed' | 'removed'> {
+  const cleanToken = token.trim();
+  if (!cleanToken) return 'removed';
+
+  try {
+    const response = await fetch(`${PROXY_BASE}/tasks/${encodeURIComponent(taskId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        Accept: 'application/json',
+      },
+    });
+
+    if (response.status === 404 || response.status === 410) {
+      return 'removed';
+    }
+    if (!response.ok) {
+      return 'removed';
+    }
+
+    const text = await response.text();
+    if (!text) return 'removed';
+    const data = JSON.parse(text) as {
+      checked?: boolean;
+      is_completed?: boolean;
+      is_deleted?: boolean;
+      project_id?: string | number;
+    };
+
+    if (data.is_deleted === true) return 'removed';
+    if (data.checked === true || data.is_completed === true) return 'completed';
+    if (data.project_id !== undefined && String(data.project_id) !== String(inboxProjectId)) {
+      return 'removed';
+    }
+    return 'removed';
+  } catch {
+    return 'removed';
+  }
+}
+
+/**
+ * Separates tasks missing from active Todoist Inbox into positively confirmed
+ * completed IDs vs. deleted/moved/unconfirmed IDs (zero extra API calls when none missing).
+ */
+export async function classifyMissingTodoistIds(
+  token: string,
+  missingIds: string[],
+  inboxProjectId: string
+): Promise<{ completedIds: Set<string>; removedIds: Set<string> }> {
+  const completedIds = new Set<string>();
+  const removedIds = new Set<string>();
+
+  if (missingIds.length === 0) {
+    return { completedIds, removedIds };
+  }
+
+  const recentlyCompleted = await fetchRecentlyCompletedIds(token, inboxProjectId);
+  const unresolved: string[] = [];
+
+  for (const id of missingIds) {
+    if (recentlyCompleted.has(id)) {
+      completedIds.add(id);
+    } else {
+      unresolved.push(id);
+    }
+  }
+
+  // Cap per-sync single-task probes to protect free-tier rate limits
+  const toProbe = unresolved.slice(0, 10);
+  const results = await Promise.all(
+    toProbe.map(async (id) => ({
+      id,
+      status: await inspectMissingTodoistTask(token, id, inboxProjectId),
+    }))
+  );
+
+  for (const res of results) {
+    if (res.status === 'completed') completedIds.add(res.id);
+    else removedIds.add(res.id);
+  }
+
+  // Any overflow beyond probe cap defaults safely to removed (never fake-completed)
+  for (const id of unresolved.slice(10)) {
+    removedIds.add(id);
+  }
+
+  return { completedIds, removedIds };
 }
 
 export async function updateTodoistTaskContent(

@@ -7,6 +7,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { TaskPanel } from './components/TaskPanel';
 import { useTrackerStore } from './hooks/useTrackerStore';
 import {
+  classifyMissingTodoistIds,
   closeTodoistTask,
   createInboxTask,
   deleteTodoistTask,
@@ -26,7 +27,8 @@ import {
 } from './utils/date';
 import { playCheckSound, playPeakUnlockSound } from './utils/sound';
 
-const AUTO_SYNC_THROTTLE_MS = 30_000;
+const AUTO_SYNC_THROTTLE_MS = 5_000;
+const BACKGROUND_POLL_MS = 15_000;
 
 export function App() {
   const {
@@ -68,9 +70,14 @@ export function App() {
   const lastSyncAttemptRef = useRef(0);
   const inFlightSyncRef = useRef(false);
   const pendingTodoistIdsRef = useRef<Set<string>>(new Set());
+  const todayTasksRef = useRef(state.tasksByDate[todayKey] ?? []);
   const todayKeyRef = useRef(todayKey);
   const selectedDateKeyRef = useRef(selectedDateKey);
   const addTaskInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    todayTasksRef.current = state.tasksByDate[todayKey] ?? [];
+  }, [state.tasksByDate, todayKey]);
 
   useEffect(() => {
     todayKeyRef.current = todayKey;
@@ -173,12 +180,30 @@ export function App() {
         if (tokenOverride && tokenOverride !== state.todoist.token) {
           updateTodoistConfig({ token, inboxProjectId: result.inboxProjectId });
         }
-        syncTodoistInboxTasks(
-          todayKey,
-          result.tasks,
-          result.inboxProjectId,
-          new Set(pendingTodoistIdsRef.current)
+
+        const ignoreIds = new Set(pendingTodoistIdsRef.current);
+        const activeIds = new Set(result.tasks.map((t) => String(t.id)));
+        const missingIds = todayTasksRef.current
+          .filter(
+            (t): t is typeof t & { todoistId: string } =>
+              Boolean(t.todoistId) &&
+              !t.completed &&
+              !activeIds.has(t.todoistId!) &&
+              !ignoreIds.has(t.todoistId!)
+          )
+          .map((t) => t.todoistId);
+
+        const { completedIds, removedIds } = await classifyMissingTodoistIds(
+          token,
+          missingIds,
+          result.inboxProjectId
         );
+
+        syncTodoistInboxTasks(todayKey, result.tasks, result.inboxProjectId, {
+          ignoreIds,
+          completedIds,
+          removedIds,
+        });
         return {
           ok: true,
           message: `Connected · Synced ${result.tasks.length} Inbox ${
@@ -203,15 +228,30 @@ export function App() {
     ]
   );
 
-  // Auto-sync on mount & on window focus when connected (throttled >= 30s)
+  // Auto-sync on mount, every 15s while visible, and on window focus/visibility
   useEffect(() => {
     if (!state.todoist.token) return;
     void runTodoistSync(undefined, false);
     const handleFocus = () => {
       void runTodoistSync(undefined, false);
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void runTodoistSync(undefined, false);
+      }
+    };
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void runTodoistSync(undefined, false);
+      }
+    }, BACKGROUND_POLL_MS);
     window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(pollId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [state.todoist.token, runTodoistSync]);
 
   const streaks = useMemo(
@@ -271,7 +311,7 @@ export function App() {
         state.todoist.token &&
         state.todoist.pushNewTasks
       ) {
-        createInboxTask(state.todoist.token, text)
+        createInboxTask(state.todoist.token, text, state.todoist.inboxProjectId || undefined)
           .then((created) => {
             if (created?.id) attachTodoistId(selectedDateKey, localId, String(created.id));
           })
@@ -286,6 +326,7 @@ export function App() {
       todayKey,
       state.todoist.token,
       state.todoist.pushNewTasks,
+      state.todoist.inboxProjectId,
       attachTodoistId,
     ]
   );

@@ -34,10 +34,10 @@ A minimalist, single-page desktop consistency tracker designed in **Figma** with
     - **Local dev / preview**: Vite proxy (`/api/todoist` → `https://api.todoist.com/api/v1`).
     - **Production (Vercel)**: Included serverless proxy at [api/todoist/[...path].ts](api/todoist/%5B...path%5D.ts).
   - **Strictly syncs ONLY your Inbox project** — never touches your other Todoist project folders.
-  - Two-way sync:
-    - Tasks added to your Todoist Inbox (e.g., via ChatGPT before sleep) automatically appear in War Tracker when you boot up or press **Sync Inbox**.
+  - Two-way sync (auto-checks every **15 seconds** while open, immediately on window focus, or instantly via **Sync Inbox**):
+    - Tasks added to your Todoist Inbox (e.g., via ChatGPT before sleep) automatically appear in War Tracker.
     - Checking off a synced task marks it complete in Todoist Inbox AND lights up your 2027 heatmap.
-    - Tasks you complete directly in Todoist also flip to completed on the next sync.
+    - **Deleting** a task in Todoist cleanly **removes** it from War Tracker (never counts as a fake completion). Only positively confirmed completed tasks turn green.
     - Optionally pushes new War Tracker tasks straight back to your Todoist Inbox.
 
 - **Zero-Lag Performance Architecture**
