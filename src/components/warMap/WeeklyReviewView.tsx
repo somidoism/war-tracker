@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Compass, Flame, ListChecks, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Task } from '../../types/tracker';
 import type { WeeklyReview } from '../../types/warMap';
 import { formatMinutesCompact } from '../../utils/date';
@@ -44,9 +44,9 @@ function formatWeekLabel(mondayKey: string): string {
   const b = parseDateKey(sundayKey);
   if (!a || !b) return mondayKey;
   if (a.month === b.month) {
-    return `${MONTH_NAMES_SHORT[a.month - 1]} ${a.day} – ${b.day}, ${b.year}`;
+    return `${MONTH_NAMES_SHORT[a.month - 1]} ${a.day} – ${b.day}`;
   }
-  return `${MONTH_NAMES_SHORT[a.month - 1]} ${a.day} – ${MONTH_NAMES_SHORT[b.month - 1]} ${b.day}, ${b.year}`;
+  return `${MONTH_NAMES_SHORT[a.month - 1]} ${a.day} – ${MONTH_NAMES_SHORT[b.month - 1]} ${b.day}`;
 }
 
 export function WeeklyReviewView({
@@ -75,15 +75,12 @@ export function WeeklyReviewView({
     const sundayKey = shiftDateKey(selectedWeekKey, 6);
     const days = expandDateRange(selectedWeekKey, sundayKey);
     let completed = 0;
-    let peakDays = 0;
     let focusMinutes = 0;
     for (const dk of days) {
-      const done = (trackerTasksByDate[dk] ?? []).filter((t) => t.completed).length;
-      completed += done;
-      if (done >= 5) peakDays += 1;
+      completed += (trackerTasksByDate[dk] ?? []).filter((t) => t.completed).length;
       focusMinutes += focusMinutesByDate[dk] ?? 0;
     }
-    return { completed, peakDays, focusMinutes };
+    return { completed, focusMinutes };
   }, [selectedWeekKey, trackerTasksByDate, focusMinutesByDate]);
 
   const savedWeeks = useMemo(() => {
@@ -98,124 +95,111 @@ export function WeeklyReviewView({
   const isThisWeek = selectedWeekKey === currentWeekKey;
 
   return (
-    <section className="glass-card wm-review-sheet apple-scroll" aria-label="Sunday Weekly Review">
-      <div className="wm-sheet-header">
-        <div className="wm-sheet-title-group" style={{ flexWrap: 'wrap' }}>
-          <h2 className="wm-sheet-title">Weekly Review</h2>
-          <div className="wm-review-week-nav">
-            <button
-              type="button"
-              className="warmap-year-btn"
-              aria-label="Previous week"
-              onClick={() => setSelectedWeekKey((k) => shiftDateKey(k, -7))}
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span className="wm-review-week-label tabular">{formatWeekLabel(selectedWeekKey)}</span>
-            <button
-              type="button"
-              className="warmap-year-btn"
-              aria-label="Next week"
-              onClick={() => setSelectedWeekKey((k) => shiftDateKey(k, 7))}
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-          {!isThisWeek && (
-            <button
-              type="button"
-              className="wm-pill-btn is-compact"
-              onClick={() => setSelectedWeekKey(currentWeekKey)}
-            >
-              This Week
-            </button>
-          )}
-        </div>
-
-        <div className="wm-review-stats tabular">
-          <span>
-            <strong>{weekStats.completed}</strong> {weekStats.completed === 1 ? 'task' : 'tasks'} done
-          </span>
-          <span>·</span>
-          <span>
-            <strong>{weekStats.peakDays}</strong> peak {weekStats.peakDays === 1 ? 'day' : 'days'}
-          </span>
-          <span>·</span>
-          <span>
-            <strong>{formatMinutesCompact(weekStats.focusMinutes)}</strong> focused
-          </span>
-        </div>
-      </div>
-
-      <div className="wm-review-grid">
-        <div className="wm-review-card">
-          <div className="wm-review-card-head">
-            <Sparkles size={14} />
-            <label htmlFor="wr-needle">What moved the needle this week?</label>
-          </div>
-          <p className="wm-review-sub">Wins, shipped milestones, or habits that actually mattered.</p>
-          <textarea
-            id="wr-needle"
-            className="wm-review-textarea apple-scroll"
-            placeholder="Write 2–3 honest wins from this week..."
-            value={activeReview.movedNeedle}
-            onChange={(e) => onUpdateReview(selectedWeekKey, { movedNeedle: e.target.value })}
-          />
-        </div>
-
-        <div className="wm-review-card">
-          <div className="wm-review-card-head">
-            <Flame size={14} />
-            <label htmlFor="wr-waste">What wasted time or caused friction?</label>
-          </div>
-          <p className="wm-review-sub">Distractions, low-ROI work, or bottlenecks to cut next week.</p>
-          <textarea
-            id="wr-waste"
-            className="wm-review-textarea apple-scroll"
-            placeholder="What drained energy without moving anything forward?"
-            value={activeReview.wastedTime}
-            onChange={(e) => onUpdateReview(selectedWeekKey, { wastedTime: e.target.value })}
-          />
-        </div>
-
-        <div className="wm-review-card">
-          <div className="wm-review-card-head">
-            <Compass size={14} />
-            <label htmlFor="wr-next">Top 3 priorities for next week</label>
-          </div>
-          <p className="wm-review-sub">If only these 3 things happen next week, the week is a win.</p>
-          <textarea
-            id="wr-next"
-            className="wm-review-textarea apple-scroll"
-            placeholder={"1. \n2. \n3. "}
-            value={activeReview.topPriorities}
-            onChange={(e) => onUpdateReview(selectedWeekKey, { topPriorities: e.target.value })}
-          />
-        </div>
-      </div>
-
-      {savedWeeks.length > 0 && (
-        <div className="wm-review-history">
-          <span className="wm-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <ListChecks size={11} />
-            Past Reviews
-          </span>
-          <div className="wm-review-history-pills">
-            {savedWeeks.map((r) => (
+    <section className="glass-card wm-review-sheet apple-scroll" aria-label="Weekly Review">
+      <div className="wm-review-page">
+        <div className="wm-review-top">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="wm-review-week-nav">
               <button
-                key={r.weekStartKey}
                 type="button"
-                className={`wm-commit-chip tabular wm-history-btn ${
-                  r.weekStartKey === selectedWeekKey ? 'is-active' : ''
-                }`}
-                onClick={() => setSelectedWeekKey(r.weekStartKey)}
+                className="warmap-year-btn"
+                aria-label="Previous week"
+                onClick={() => setSelectedWeekKey((k) => shiftDateKey(k, -7))}
               >
-                {formatWeekLabel(r.weekStartKey)}
+                <ChevronLeft size={14} />
               </button>
-            ))}
+              <span className="wm-review-week-label tabular">{formatWeekLabel(selectedWeekKey)}</span>
+              <button
+                type="button"
+                className="warmap-year-btn"
+                aria-label="Next week"
+                onClick={() => setSelectedWeekKey((k) => shiftDateKey(k, 7))}
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+            {!isThisWeek && (
+              <button
+                type="button"
+                className="wm-pill-btn is-compact"
+                onClick={() => setSelectedWeekKey(currentWeekKey)}
+              >
+                This Week
+              </button>
+            )}
+          </div>
+
+          <div className="wm-review-stats tabular">
+            <span>{weekStats.completed} done</span>
+            <span>·</span>
+            <span>{formatMinutesCompact(weekStats.focusMinutes)}</span>
           </div>
         </div>
-      )}
+
+        <div className="wm-review-sections">
+          <div className="wm-review-section">
+            <label htmlFor="wr-needle" className="wm-eyebrow">
+              Wins
+            </label>
+            <textarea
+              id="wr-needle"
+              className="wm-review-note apple-scroll"
+              rows={3}
+              placeholder="What moved the needle this week?"
+              value={activeReview.movedNeedle}
+              onChange={(e) => onUpdateReview(selectedWeekKey, { movedNeedle: e.target.value })}
+            />
+          </div>
+
+          <div className="wm-review-section">
+            <label htmlFor="wr-waste" className="wm-eyebrow">
+              Friction
+            </label>
+            <textarea
+              id="wr-waste"
+              className="wm-review-note apple-scroll"
+              rows={3}
+              placeholder="What wasted time?"
+              value={activeReview.wastedTime}
+              onChange={(e) => onUpdateReview(selectedWeekKey, { wastedTime: e.target.value })}
+            />
+          </div>
+
+          <div className="wm-review-section">
+            <label htmlFor="wr-next" className="wm-eyebrow">
+              Next Week
+            </label>
+            <textarea
+              id="wr-next"
+              className="wm-review-note apple-scroll"
+              rows={3}
+              placeholder="Top 3 priorities..."
+              value={activeReview.topPriorities}
+              onChange={(e) => onUpdateReview(selectedWeekKey, { topPriorities: e.target.value })}
+            />
+          </div>
+        </div>
+
+        {savedWeeks.length > 0 && (
+          <div className="wm-review-history">
+            <span className="wm-eyebrow">Past</span>
+            <div className="wm-review-history-pills">
+              {savedWeeks.map((r) => (
+                <button
+                  key={r.weekStartKey}
+                  type="button"
+                  className={`wm-commit-chip tabular wm-history-btn ${
+                    r.weekStartKey === selectedWeekKey ? 'is-active' : ''
+                  }`}
+                  onClick={() => setSelectedWeekKey(r.weekStartKey)}
+                >
+                  {formatWeekLabel(r.weekStartKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

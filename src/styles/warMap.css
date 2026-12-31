@@ -2027,15 +2027,33 @@
   justify-content: center;
 }
 
-/* ---------- Sunday Weekly Review Sheet ---------- */
+/* ---------- Minimal Apple Notes Weekly Review ---------- */
 .wm-review-sheet {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(20px, 2.4vh, 28px) clamp(24px, 2.8vw, 34px);
-  gap: 18px;
+  padding: clamp(24px, 3.2vh, 36px) clamp(24px, 3vw, 40px);
   overflow-y: auto;
+}
+
+.wm-review-page {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+}
+
+.wm-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--glass-hairline);
 }
 
 .wm-review-week-nav {
@@ -2050,8 +2068,8 @@
 }
 
 .wm-review-week-label {
-  padding: 0 6px;
-  font-size: 0.75rem;
+  padding: 0 8px;
+  font-size: 0.77rem;
   font-weight: 650;
   color: var(--text-primary);
   white-space: nowrap;
@@ -2060,84 +2078,56 @@
 .wm-review-stats {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 0.74rem;
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: var(--text-tertiary);
   white-space: nowrap;
 }
 
-.wm-review-stats strong {
-  color: var(--text-primary);
-  font-weight: 700;
-}
-
-.wm-review-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.wm-review-card {
+.wm-review-sections {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 18px;
-  border-radius: 20px;
-  background: var(--tray-bg);
-  border: 1px solid var(--tray-border);
-  min-height: 260px;
-}
-
-.wm-review-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-primary);
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.wm-review-sub {
-  margin: 0;
-  font-size: 0.73rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.wm-review-textarea {
+  gap: 20px;
   flex: 1;
-  min-height: 160px;
-  margin-top: 4px;
-  resize: none;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: var(--row-bg);
+}
+
+.wm-review-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--glass-hairline);
+}
+
+.wm-review-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.wm-review-note {
+  width: 100%;
+  min-height: 82px;
+  resize: vertical;
+  border: none;
+  background: transparent;
   color: var(--text-primary);
-  font-size: 0.81rem;
-  line-height: 1.55;
-  padding: 12px 13px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  padding: 4px 0;
   outline: none;
-  transition: background 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple);
 }
 
-.wm-review-textarea:focus {
-  background: var(--row-bg-hover);
-  border-color: var(--glass-pill-border);
-}
-
-.wm-review-textarea::placeholder {
+.wm-review-note::placeholder {
   color: var(--text-tertiary);
 }
 
 .wm-review-history {
-  flex-shrink: 0;
+  margin-top: auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--glass-hairline);
   flex-wrap: wrap;
 }

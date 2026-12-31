@@ -379,19 +379,6 @@ export function WarMapModule({
             </>
           )}
 
-          {activeTab === 'review' && (
-            <WeeklyReviewView
-              year={selectedYear}
-              todayKey={todayKey}
-              reviews={rawYearData.weeklyReviews ?? {}}
-              trackerTasksByDate={trackerTasksByDate}
-              focusMinutesByDate={focusMinutesByDate}
-              onUpdateReview={(weekStartKey, patch) =>
-                store.updateWeeklyReview(selectedYear, weekStartKey, patch)
-              }
-            />
-          )}
-
           {activeTab === 'rice' && (
             <>
               <button type="button" className="wm-pill-btn" onClick={handleSortRice}>
