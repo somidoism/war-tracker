@@ -19,6 +19,7 @@ import type { SegmentedOption } from './SegmentedControl';
 interface PomodoroPanelProps {
   settings: PomodoroSettings;
   settingsOpen: boolean;
+  shortcutsDisabled?: boolean;
   activeTask: Task | null;
   onFocusComplete: (minutes: number) => void;
   onToggleSound: () => void;
@@ -44,6 +45,7 @@ const PRESETS = [25, 50, 90] as const;
 export const PomodoroPanel = memo(function PomodoroPanel({
   settings,
   settingsOpen,
+  shortcutsDisabled = false,
   activeTask,
   onFocusComplete,
   onToggleSound,
@@ -69,7 +71,7 @@ export const PomodoroPanel = memo(function PomodoroPanel({
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (settingsOpen) return;
+      if (settingsOpen || shortcutsDisabled) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'button' || target?.isContentEditable) {
@@ -82,7 +84,7 @@ export const PomodoroPanel = memo(function PomodoroPanel({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [settingsOpen, toggleStartPause]);
+  }, [settingsOpen, shortcutsDisabled, toggleStartPause]);
 
   const meta = MODE_LABELS[mode];
   const strokeColor = mode === 'focus' && isRunning ? 'var(--dial-arc-active)' : 'var(--dial-arc)';

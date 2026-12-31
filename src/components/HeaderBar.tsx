@@ -6,7 +6,11 @@ import { formatFullDate, formatMinutesCompact } from '../utils/date';
 import { SegmentedControl } from './SegmentedControl';
 import type { SegmentedOption } from './SegmentedControl';
 
+export type AppView = 'tracker' | 'warmap';
+
 interface HeaderBarProps {
+  activeView: AppView;
+  onChangeView: (view: AppView) => void;
   userName: string;
   greeting: string;
   onRename: (name: string) => void;
@@ -24,6 +28,11 @@ interface HeaderBarProps {
   onOpenSettings: () => void;
 }
 
+const VIEW_OPTIONS: readonly SegmentedOption<AppView>[] = [
+  { value: 'tracker', label: 'Tracker', title: 'Daily consistency tracker & Pomodoro' },
+  { value: 'warmap', label: 'War Map', title: 'Annual & monthly strategic planning' },
+];
+
 const LAYOUT_OPTIONS: readonly SegmentedOption<LayoutMode>[] = [
   { value: 'auto', label: 'Auto', icon: <MonitorSmartphone size={12} />, title: 'Auto detect orientation' },
   { value: 'landscape', label: 'Wide', icon: <Monitor size={12} />, title: 'Wide desktop layout' },
@@ -31,6 +40,8 @@ const LAYOUT_OPTIONS: readonly SegmentedOption<LayoutMode>[] = [
 ];
 
 export const HeaderBar = memo(function HeaderBar({
+  activeView,
+  onChangeView,
   userName,
   greeting,
   onRename,
@@ -116,6 +127,14 @@ export const HeaderBar = memo(function HeaderBar({
         </div>
 
         <div className="header-controls">
+          <SegmentedControl
+            options={VIEW_OPTIONS}
+            value={activeView}
+            onChange={onChangeView}
+            ariaLabel="Primary view switcher"
+            glass
+          />
+
           <div className="inline-meta-pill tabular" aria-label="Today summary">
             <span title={`Best streak: ${streaks.longestStreak} days`}>{streaks.currentStreak}d streak</span>
             <span className="inline-meta-sep" aria-hidden="true">·</span>
@@ -157,8 +176,9 @@ export const HeaderBar = memo(function HeaderBar({
         </div>
       </div>
 
-      {/* Serene Liquid Glass 4-Card Strip (Vertical Monitor Mode) */}
-      <div className="vertical-stats-strip" aria-label="Daily summary">
+      {/* Serene Liquid Glass 4-Card Strip (Vertical Monitor Mode, Tracker view only) */}
+      {activeView === 'tracker' && (
+        <div className="vertical-stats-strip" aria-label="Daily summary">
         <div className="glass-card stat-card">
           <span className="stat-card-label">Streak</span>
           <div className="stat-card-value tabular">
@@ -198,6 +218,7 @@ export const HeaderBar = memo(function HeaderBar({
           </div>
         </div>
       </div>
+      )}
     </header>
   );
 });

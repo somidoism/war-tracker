@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConsistencyGraph } from './components/ConsistencyGraph';
 import { DesktopGuard } from './components/DesktopGuard';
 import { HeaderBar } from './components/HeaderBar';
+import type { AppView } from './components/HeaderBar';
 import { PomodoroPanel } from './components/PomodoroPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { TaskPanel } from './components/TaskPanel';
+import { WarMapModule } from './components/warMap/WarMapModule';
 import { useTrackerStore } from './hooks/useTrackerStore';
 import {
   classifyMissingTodoistIds,
@@ -61,6 +63,7 @@ export function App() {
     const yr = Number(getActiveTodayKey().slice(0, 4));
     return (TRACKER_YEARS.includes(yr as TrackerYear) ? yr : 2027) as TrackerYear;
   });
+  const [activeView, setActiveView] = useState<AppView>('tracker');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusTodoist, setFocusTodoist] = useState(false);
@@ -132,10 +135,10 @@ export function App() {
     };
   }, [refreshClock]);
 
-  // Global N shortcut focuses add-task input
+  // Global N shortcut focuses add-task input (Tracker view only)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (settingsOpen) return;
+      if (settingsOpen || activeView !== 'tracker') return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
@@ -146,7 +149,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [settingsOpen]);
+  }, [settingsOpen, activeView]);
 
   // Sync ONLY Todoist Inbox tasks into Today
   const runTodoistSync = useCallback(
@@ -481,6 +484,8 @@ export function App() {
 
       <main className="app-shell" data-layout={state.settings.layoutMode}>
         <HeaderBar
+          activeView={activeView}
+          onChangeView={setActiveView}
           userName={state.userName}
           greeting={greeting}
           onRename={setUserName}
@@ -498,54 +503,59 @@ export function App() {
           onOpenSettings={() => handleOpenSettings(false)}
         />
 
-        <ConsistencyGraph
-          selectedYear={selectedYear}
-          onSelectYear={setSelectedYear}
-          tasksByDate={state.tasksByDate}
-          focusMinutesByDate={state.focusMinutesByDate}
-          todayKey={todayKey}
-          selectedDateKey={selectedDateKey}
-          onSelectDate={handleSelectDate}
-        />
-
-        <div className="workspace-split">
-          <TaskPanel
-            selectedDateKey={selectedDateKey}
+        <div style={activeView === 'tracker' ? { display: 'contents' } : { display: 'none' }}>
+          <ConsistencyGraph
+            selectedYear={selectedYear}
+            onSelectYear={setSelectedYear}
+            tasksByDate={state.tasksByDate}
+            focusMinutesByDate={state.focusMinutesByDate}
             todayKey={todayKey}
-            tasks={selectedTasks}
-            routines={state.routines}
-            yesterdayUnfinishedCount={yesterdayUnfinishedCount}
-            activeTaskId={activeTaskId}
-            todoistConnected={Boolean(state.todoist.token)}
-            todoistPushEnabled={state.todoist.pushNewTasks}
-            todoistSyncing={todoistSyncing}
-            todoistError={todoistError}
-            todoistLastSyncedAt={state.todoist.lastSyncedAt}
-            inputRef={addTaskInputRef}
-            onAddTask={handleAddTask}
-            onToggleTask={handleToggleTask}
-            onUpdateTaskText={handleUpdateTaskText}
-            onDeleteTask={handleDeleteTask}
-            onToggleRoutine={toggleRoutine}
-            onLoadRoutines={() => loadRoutinesForDate(selectedDateKey)}
-            onSetActiveTask={setActiveTaskId}
-            onBackToToday={handleBackToToday}
-            onCarryOver={() => previousKey && carryOverTasks(previousKey, todayKey)}
-            onSyncTodoist={() => void runTodoistSync(undefined, true)}
-            onOpenTodoistSettings={() => handleOpenSettings(true)}
+            selectedDateKey={selectedDateKey}
+            onSelectDate={handleSelectDate}
           />
 
-          <PomodoroPanel
-            settings={state.settings}
-            settingsOpen={settingsOpen}
-            activeTask={activeTask}
-            onFocusComplete={handleFocusComplete}
-            onToggleSound={() => updateSettings({ soundEnabled: !state.settings.soundEnabled })}
-            onUpdateFocusMinutes={(focusMinutes) => updateSettings({ focusMinutes })}
-            onClearActiveTask={() => setActiveTaskId(null)}
-            onCompleteActiveTask={handleCompleteActiveTask}
-          />
+          <div className="workspace-split">
+            <TaskPanel
+              selectedDateKey={selectedDateKey}
+              todayKey={todayKey}
+              tasks={selectedTasks}
+              routines={state.routines}
+              yesterdayUnfinishedCount={yesterdayUnfinishedCount}
+              activeTaskId={activeTaskId}
+              todoistConnected={Boolean(state.todoist.token)}
+              todoistPushEnabled={state.todoist.pushNewTasks}
+              todoistSyncing={todoistSyncing}
+              todoistError={todoistError}
+              todoistLastSyncedAt={state.todoist.lastSyncedAt}
+              inputRef={addTaskInputRef}
+              onAddTask={handleAddTask}
+              onToggleTask={handleToggleTask}
+              onUpdateTaskText={handleUpdateTaskText}
+              onDeleteTask={handleDeleteTask}
+              onToggleRoutine={toggleRoutine}
+              onLoadRoutines={() => loadRoutinesForDate(selectedDateKey)}
+              onSetActiveTask={setActiveTaskId}
+              onBackToToday={handleBackToToday}
+              onCarryOver={() => previousKey && carryOverTasks(previousKey, todayKey)}
+              onSyncTodoist={() => void runTodoistSync(undefined, true)}
+              onOpenTodoistSettings={() => handleOpenSettings(true)}
+            />
+
+            <PomodoroPanel
+              settings={state.settings}
+              settingsOpen={settingsOpen}
+              shortcutsDisabled={activeView !== 'tracker'}
+              activeTask={activeTask}
+              onFocusComplete={handleFocusComplete}
+              onToggleSound={() => updateSettings({ soundEnabled: !state.settings.soundEnabled })}
+              onUpdateFocusMinutes={(focusMinutes) => updateSettings({ focusMinutes })}
+              onClearActiveTask={() => setActiveTaskId(null)}
+              onCompleteActiveTask={handleCompleteActiveTask}
+            />
+          </div>
         </div>
+
+        {activeView === 'warmap' && <WarMapModule />}
       </main>
 
       <SettingsModal
