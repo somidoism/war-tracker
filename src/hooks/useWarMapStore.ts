@@ -676,9 +676,13 @@ export function useWarMapStore() {
 
     setState((prev) => {
       let nextLegend = prev.legend;
-      let categoryId = project.categoryId && prev.legend.some((c) => c.id === project.categoryId)
-        ? project.categoryId
-        : prev.legend.find((c) => c.color.toLowerCase() === project.color.toLowerCase())?.id;
+      const existingCat = project.categoryId
+        ? prev.legend.find((c) => c.id === project.categoryId)
+        : undefined;
+      let categoryId =
+        existingCat && existingCat.color.toLowerCase() === project.color.toLowerCase()
+          ? existingCat.id
+          : prev.legend.find((c) => c.color.toLowerCase() === project.color.toLowerCase())?.id;
 
       if (!categoryId) {
         categoryId = createId('cat');

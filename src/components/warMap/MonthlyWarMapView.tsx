@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { LegendCategory, MonthKey, WarMapYearData } from '../../types/warMap';
 import {
@@ -58,6 +58,28 @@ export function MonthlyWarMapView({
   const [editingActionId, setEditingActionId] = useState<string | null>(null);
   const [editActionDraft, setEditActionDraft] = useState('');
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const rescheduleWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!rescheduleId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        rescheduleWrapRef.current &&
+        !rescheduleWrapRef.current.contains(e.target as Node)
+      ) {
+        setRescheduleId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRescheduleId(null);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [rescheduleId]);
 
   const monthKey = formatMonthKey(year, month);
   const monthObjectives = yearData.monthlyObjectives[monthKey] ?? [];
@@ -260,7 +282,7 @@ export function MonthlyWarMapView({
                 className={`wm-cal-cell ${isToday ? 'is-today' : ''} ${isPast ? 'is-past' : ''}`}
                 style={
                   cat && !isToday
-                    ? { backgroundColor: `${cat.color}0d` }
+                    ? { backgroundColor: `color-mix(in srgb, ${cat.color} 7%, transparent)` }
                     : undefined
                 }
               >
@@ -292,7 +314,11 @@ export function MonthlyWarMapView({
 
                 <div className="wm-cal-actions apple-scroll">
                   {items.map((item) => (
-                    <div key={item.id} className={`wm-action-item ${item.completed ? 'is-done' : ''}`}>
+                    <div
+                      key={item.id}
+                      ref={rescheduleId === item.id ? rescheduleWrapRef : undefined}
+                      className={`wm-action-item ${item.completed ? 'is-done' : ''}`}
+                    >
                       <button
                         type="button"
                         className={`wm-circle-check ${item.completed ? 'is-checked' : ''}`}
@@ -348,7 +374,9 @@ export function MonthlyWarMapView({
                                 setRescheduleId(null);
                               }
                             }}
-                            onBlur={() => setRescheduleId(null)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setRescheduleId(null);
+                            }}
                           />
                         )}
                       </div>

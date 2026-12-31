@@ -34,13 +34,31 @@ const WAR_MAP_TABS: readonly SegmentedOption<WarMapTab>[] = [
 ];
 
 export function WarMapModule() {
-  const todayKey = getWarMapTodayKey();
+  const [todayKey, setTodayKey] = useState<string>(() => getWarMapTodayKey());
   const initialYear = Number(todayKey.slice(0, 4)) || 2027;
   const initialMonth = Number(todayKey.slice(5, 7)) || 1;
 
   const [activeTab, setActiveTab] = useState<WarMapTab>('annual');
   const [selectedYear, setSelectedYear] = useState<number>(initialYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(initialMonth);
+
+  useEffect(() => {
+    const syncToday = () => {
+      const next = getWarMapTodayKey();
+      setTodayKey((prev) => (prev === next ? prev : next));
+    };
+    const interval = window.setInterval(syncToday, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncToday();
+    };
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const store = useWarMapStore();
   const yearData = store.getYearData(selectedYear);

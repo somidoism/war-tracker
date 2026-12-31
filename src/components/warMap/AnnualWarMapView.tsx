@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight } from 'lucide-react';
 import type { DayAssignment, LegendCategory, WarMapYearData } from '../../types/warMap';
@@ -28,6 +28,142 @@ interface HoverState {
   y: number;
 }
 
+interface AnnualQuartersGridProps {
+  year: number;
+  monthMatrices: (string | null)[][][];
+  assignments: Record<string, DayAssignment>;
+  quarters: WarMapYearData['quarters'];
+  legendMap: Map<string, LegendCategory>;
+  todayKey: string;
+  previewKeys: Set<string>;
+  activeBrushColor: string | null;
+  justPaintedKeys: Set<string>;
+  actionCountsByDate: Map<string, number>;
+  onDayPointerDown: (e: ReactPointerEvent<HTMLButtonElement>, dateKey: string) => void;
+  onDayPointerEnter: (e: ReactPointerEvent<HTMLButtonElement>, dateKey: string) => void;
+  onDayPointerLeave: () => void;
+  onOpenMonth: (month1Based: number) => void;
+}
+
+const AnnualQuartersGrid = memo(function AnnualQuartersGrid({
+  year,
+  monthMatrices,
+  assignments,
+  quarters,
+  legendMap,
+  todayKey,
+  previewKeys,
+  activeBrushColor,
+  justPaintedKeys,
+  actionCountsByDate,
+  onDayPointerDown,
+  onDayPointerEnter,
+  onDayPointerLeave,
+  onOpenMonth,
+}: AnnualQuartersGridProps) {
+  const getEffectiveColor = (dateKey: string | null): string | null => {
+    if (!dateKey) return null;
+    if (previewKeys.has(dateKey)) return activeBrushColor;
+    const assignment = assignments[dateKey];
+    if (!assignment) return null;
+    return legendMap.get(assignment.categoryId)?.color ?? null;
+  };
+
+  return (
+    <div className="wm-quarters-grid">
+      {QUARTERS.map((q) => {
+        const quarterTheme = quarters[q.key]?.theme;
+        return (
+          <div key={q.key} className="wm-quarter-block">
+            <div className="wm-quarter-heading">
+              <span className="wm-quarter-code">{q.key}</span>
+              <span className="wm-quarter-theme">{quarterTheme || q.rangeLabel}</span>
+            </div>
+
+            <div className="wm-months-row">
+              {q.months.map((m) => {
+                const matrix = monthMatrices[m - 1];
+                return (
+                  <div key={m} className="wm-mini-month">
+                    <button
+                      type="button"
+                      className="wm-mini-month-btn"
+                      title={`Open ${MONTH_NAMES[m - 1]} ${year} calendar`}
+                      onClick={() => onOpenMonth(m)}
+                    >
+                      <span>{MONTH_NAMES[m - 1]}</span>
+                      <ArrowRight size={11} className="wm-mini-month-arrow" />
+                    </button>
+
+                    <div className="wm-mini-weekdays" aria-hidden="true">
+                      {WEEKDAY_LABELS_TINY.map((wd, i) => (
+                        <span key={i}>{wd}</span>
+                      ))}
+                    </div>
+
+                    <div className="wm-mini-grid">
+                      {matrix.map((week, wIdx) =>
+                        week.map((dateKey, colIdx) => {
+                          if (!dateKey) {
+                            return <div key={`pad-${m}-${wIdx}-${colIdx}`} className="wm-day-slot is-pad" />;
+                          }
+                          const dayNum = Number(dateKey.slice(8, 10));
+                          const assignment = assignments[dateKey];
+                          const cat = assignment ? legendMap.get(assignment.categoryId) : undefined;
+                          const fillColor = getEffectiveColor(dateKey);
+                          const prevColor = colIdx > 0 ? getEffectiveColor(week[colIdx - 1]) : null;
+                          const nextColor = colIdx < 6 ? getEffectiveColor(week[colIdx + 1]) : null;
+
+                          const isAssigned = Boolean(fillColor);
+                          const isRangeStart = isAssigned && prevColor !== fillColor;
+                          const isRangeEnd = isAssigned && nextColor !== fillColor;
+                          const isToday = dateKey === todayKey;
+                          const isPast = dateKey < todayKey;
+                          const isWeekend = colIdx >= 5;
+                          const hasActions = (actionCountsByDate.get(dateKey) ?? 0) > 0;
+                          const isPopping = justPaintedKeys.has(dateKey);
+
+                          return (
+                            <button
+                              key={dateKey}
+                              type="button"
+                              className={`wm-day-slot tabular ${isAssigned ? 'is-assigned' : ''} ${
+                                isRangeStart ? 'is-range-start' : ''
+                              } ${isRangeEnd ? 'is-range-end' : ''} ${
+                                isToday ? 'is-today' : ''
+                              } ${isPast ? 'is-past' : ''} ${isWeekend ? 'is-weekend' : ''} ${
+                                isPopping ? 'is-just-painted' : ''
+                              }`}
+                              style={
+                                fillColor
+                                  ? ({ '--pill-color': fillColor } as CSSProperties)
+                                  : undefined
+                              }
+                              aria-label={`${formatReadableDate(dateKey)}${cat ? `, ${cat.name}` : ''}`}
+                              onPointerDown={(e) => onDayPointerDown(e, dateKey)}
+                              onPointerEnter={(e) => onDayPointerEnter(e, dateKey)}
+                              onPointerLeave={onDayPointerLeave}
+                            >
+                              <span className="wm-day-pill">
+                                <span className="wm-day-num">{dayNum}</span>
+                                {hasActions && <span className="wm-day-dot" aria-hidden="true" />}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
 export function AnnualWarMapView({
   year,
   yearData,
@@ -39,9 +175,14 @@ export function AnnualWarMapView({
 }: AnnualWarMapViewProps) {
   const [dragStartKey, setDragStartKey] = useState<string | null>(null);
   const [dragCurrentKey, setDragCurrentKey] = useState<string | null>(null);
-  const [justPaintedKeys, setJustPaintedKeys] = useState<Set<string>>(new Set());
+  const [justPaintedKeys, setJustPaintedKeys] = useState<Set<string>>(() => new Set());
   const lastClickedKeyRef = useRef<string | null>(null);
+  const dragStartRef = useRef<string | null>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
+
+  useEffect(() => {
+    dragStartRef.current = dragStartKey;
+  }, [dragStartKey]);
 
   const legendMap = useMemo(() => {
     const map = new Map<string, LegendCategory>();
@@ -96,19 +237,48 @@ export function AnnualWarMapView({
     return list;
   }, [year]);
 
-  const mappedCount = Object.keys(yearData.assignments).length;
+  const mappedCount = useMemo(
+    () => Object.keys(yearData.assignments).length,
+    [yearData.assignments]
+  );
+
   const activeBrushColor = activeBrushId ? legendMap.get(activeBrushId)?.color ?? null : null;
 
-  const getEffectiveColor = useCallback(
-    (dateKey: string | null): string | null => {
-      if (!dateKey) return null;
-      if (previewKeys.has(dateKey)) return activeBrushColor;
-      const assignment = yearData.assignments[dateKey];
-      if (!assignment) return null;
-      return legendMap.get(assignment.categoryId)?.color ?? null;
+  const handleDayPointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLButtonElement>, dateKey: string) => {
+      if (e.button !== 0) return;
+      if (e.shiftKey && lastClickedKeyRef.current) {
+        const keys = expandDateRange(lastClickedKeyRef.current, dateKey);
+        onAssignRange(lastClickedKeyRef.current, dateKey, activeBrushId);
+        triggerPaintPop(keys);
+        lastClickedKeyRef.current = dateKey;
+        return;
+      }
+      setDragStartKey(dateKey);
+      setDragCurrentKey(dateKey);
     },
-    [previewKeys, activeBrushColor, yearData.assignments, legendMap]
+    [activeBrushId, onAssignRange, triggerPaintPop]
   );
+
+  const handleDayPointerEnter = useCallback(
+    (e: ReactPointerEvent<HTMLButtonElement>, dateKey: string) => {
+      if (dragStartRef.current) {
+        setDragCurrentKey(dateKey);
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clampedX = Math.min(window.innerWidth - 130, Math.max(130, rect.left + rect.width / 2));
+      setHover({
+        dateKey,
+        x: clampedX,
+        y: Math.max(82, rect.top - 8),
+      });
+    },
+    []
+  );
+
+  const handleDayPointerLeave = useCallback(() => {
+    setHover(null);
+  }, []);
 
   const hoverAssignment: DayAssignment | undefined = hover
     ? yearData.assignments[hover.dateKey]
@@ -129,118 +299,22 @@ export function AnnualWarMapView({
           <span className="wm-sheet-hint">Click any month to open · Drag or Shift+Click to paint</span>
         </div>
 
-        <div className="wm-quarters-grid">
-          {QUARTERS.map((q) => {
-            const quarterTheme = yearData.quarters[q.key]?.theme;
-            return (
-              <div key={q.key} className="wm-quarter-block">
-                <div className="wm-quarter-heading">
-                  <span className="wm-quarter-code">{q.key}</span>
-                  <span className="wm-quarter-theme">{quarterTheme || q.rangeLabel}</span>
-                </div>
-
-                <div className="wm-months-row">
-                  {q.months.map((m) => {
-                    const matrix = monthMatrices[m - 1];
-                    return (
-                      <div key={m} className="wm-mini-month">
-                        <button
-                          type="button"
-                          className="wm-mini-month-btn"
-                          title={`Open ${MONTH_NAMES[m - 1]} ${year} calendar`}
-                          onClick={() => onOpenMonth(m)}
-                        >
-                          <span>{MONTH_NAMES[m - 1]}</span>
-                          <ArrowRight size={11} className="wm-mini-month-arrow" />
-                        </button>
-
-                        <div className="wm-mini-weekdays" aria-hidden="true">
-                          {WEEKDAY_LABELS_TINY.map((wd, i) => (
-                            <span key={i}>{wd}</span>
-                          ))}
-                        </div>
-
-                        <div className="wm-mini-grid">
-                          {matrix.map((week, wIdx) =>
-                            week.map((dateKey, colIdx) => {
-                              if (!dateKey) {
-                                return <div key={`pad-${m}-${wIdx}-${colIdx}`} className="wm-day-slot is-pad" />;
-                              }
-                              const dayNum = Number(dateKey.slice(8, 10));
-                              const assignment = yearData.assignments[dateKey];
-                              const cat = assignment ? legendMap.get(assignment.categoryId) : undefined;
-                              const fillColor = getEffectiveColor(dateKey);
-                              const prevColor = colIdx > 0 ? getEffectiveColor(week[colIdx - 1]) : null;
-                              const nextColor = colIdx < 6 ? getEffectiveColor(week[colIdx + 1]) : null;
-
-                              const isAssigned = Boolean(fillColor);
-                              const isRangeStart = isAssigned && prevColor !== fillColor;
-                              const isRangeEnd = isAssigned && nextColor !== fillColor;
-                              const isToday = dateKey === todayKey;
-                              const isPast = dateKey < todayKey;
-                              const isWeekend = colIdx >= 5;
-                              const hasActions = (actionCountsByDate.get(dateKey) ?? 0) > 0;
-                              const isPopping = justPaintedKeys.has(dateKey);
-
-                              return (
-                                <button
-                                  key={dateKey}
-                                  type="button"
-                                  className={`wm-day-slot tabular ${isAssigned ? 'is-assigned' : ''} ${
-                                    isRangeStart ? 'is-range-start' : ''
-                                  } ${isRangeEnd ? 'is-range-end' : ''} ${
-                                    isToday ? 'is-today' : ''
-                                  } ${isPast ? 'is-past' : ''} ${isWeekend ? 'is-weekend' : ''} ${
-                                    isPopping ? 'is-just-painted' : ''
-                                  }`}
-                                  style={
-                                    fillColor
-                                      ? ({ '--pill-color': fillColor } as CSSProperties)
-                                      : undefined
-                                  }
-                                  aria-label={`${formatReadableDate(dateKey)}${cat ? `, ${cat.name}` : ''}`}
-                                  onPointerDown={(e) => {
-                                    if (e.button !== 0) return;
-                                    if (e.shiftKey && lastClickedKeyRef.current) {
-                                      const keys = expandDateRange(lastClickedKeyRef.current, dateKey);
-                                      onAssignRange(lastClickedKeyRef.current, dateKey, activeBrushId);
-                                      triggerPaintPop(keys);
-                                      lastClickedKeyRef.current = dateKey;
-                                      return;
-                                    }
-                                    setDragStartKey(dateKey);
-                                    setDragCurrentKey(dateKey);
-                                  }}
-                                  onPointerEnter={(e) => {
-                                    if (dragStartKey) {
-                                      setDragCurrentKey(dateKey);
-                                    }
-                                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                    setHover({
-                                      dateKey,
-                                      x: rect.left + rect.width / 2,
-                                      y: rect.top - 8,
-                                    });
-                                  }}
-                                  onPointerLeave={() => setHover(null)}
-                                >
-                                  <span className="wm-day-pill">
-                                    <span className="wm-day-num">{dayNum}</span>
-                                    {hasActions && <span className="wm-day-dot" aria-hidden="true" />}
-                                  </span>
-                                </button>
-                              );
-                            })
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <AnnualQuartersGrid
+          year={year}
+          monthMatrices={monthMatrices}
+          assignments={yearData.assignments}
+          quarters={yearData.quarters}
+          legendMap={legendMap}
+          todayKey={todayKey}
+          previewKeys={previewKeys}
+          activeBrushColor={activeBrushColor}
+          justPaintedKeys={justPaintedKeys}
+          actionCountsByDate={actionCountsByDate}
+          onDayPointerDown={handleDayPointerDown}
+          onDayPointerEnter={handleDayPointerEnter}
+          onDayPointerLeave={handleDayPointerLeave}
+          onOpenMonth={onOpenMonth}
+        />
       </section>
 
       {hover &&

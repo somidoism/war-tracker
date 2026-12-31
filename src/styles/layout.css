@@ -1594,6 +1594,12 @@
   color: var(--text-secondary);
 }
 
+@media (max-width: 1180px) {
+  .inline-meta-pill {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .app-shell {
     display: none;
