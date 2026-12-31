@@ -87,6 +87,17 @@ export function WarMapModule({
 
   const rawYearData = store.getYearData(selectedYear);
 
+  const allWeeklyReviews = useMemo(() => {
+    const merged: Record<string, import('../../types/warMap').WeeklyReview> = {};
+    for (const yd of Object.values(store.state.years)) {
+      if (!yd?.weeklyReviews) continue;
+      for (const [wk, rev] of Object.entries(yd.weeklyReviews)) {
+        merged[wk] = rev;
+      }
+    }
+    return merged;
+  }, [store.state.years]);
+
   // Single source of truth for 2027–2028 daily tasks: mirror Tracker's live tasksByDate
   // (including Today's Tasks, future dates, Todoist Inbox, Daily Rituals, Carry Over) directly
   // into Monthly & Annual War Map with zero drift or duplicates.
@@ -459,11 +470,17 @@ export function WarMapModule({
             <WeeklyReviewView
               year={selectedYear}
               todayKey={todayKey}
-              reviews={rawYearData.weeklyReviews ?? {}}
+              allReviews={allWeeklyReviews}
               trackerTasksByDate={trackerTasksByDate}
               focusMinutesByDate={focusMinutesByDate}
-              onUpdateReview={(weekStartKey, patch) =>
-                store.updateWeeklyReview(selectedYear, weekStartKey, patch)
+              onUpdateReview={(targetYear, weekStartKey, patch) =>
+                store.updateWeeklyReview(targetYear, weekStartKey, patch)
+              }
+              onLogReview={(targetYear, weekStartKey) =>
+                store.logWeeklyReview(targetYear, weekStartKey)
+              }
+              onDeleteReview={(targetYear, weekStartKey) =>
+                store.deleteWeeklyReview(targetYear, weekStartKey)
               }
             />
           )}

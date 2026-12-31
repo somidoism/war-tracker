@@ -788,6 +788,58 @@ export function useWarMapStore() {
     []
   );
 
+  const logWeeklyReview = useCallback((year: number, weekStartKey: string) => {
+    setState((prev) => {
+      const yd = ensureYear(prev, year);
+      const existingMap = yd.weeklyReviews ?? {};
+      const current: WeeklyReview = existingMap[weekStartKey] ?? {
+        weekStartKey,
+        movedNeedle: '',
+        wastedTime: '',
+        topPriorities: '',
+        updatedAt: Date.now(),
+      };
+      const now = Date.now();
+      return {
+        ...prev,
+        years: {
+          ...prev.years,
+          [year]: {
+            ...yd,
+            weeklyReviews: {
+              ...existingMap,
+              [weekStartKey]: {
+                ...current,
+                logged: true,
+                loggedAt: now,
+                updatedAt: now,
+              },
+            },
+          },
+        },
+      };
+    });
+  }, []);
+
+  const deleteWeeklyReview = useCallback((year: number, weekStartKey: string) => {
+    setState((prev) => {
+      const yd = ensureYear(prev, year);
+      const existingMap = { ...(yd.weeklyReviews ?? {}) };
+      if (!existingMap[weekStartKey]) return prev;
+      delete existingMap[weekStartKey];
+      return {
+        ...prev,
+        years: {
+          ...prev.years,
+          [year]: {
+            ...yd,
+            weeklyReviews: existingMap,
+          },
+        },
+      };
+    });
+  }, []);
+
   const replaceWarMapState = useCallback((incoming: unknown): boolean => {
     if (!incoming || typeof incoming !== 'object') return false;
     const parsed = incoming as Partial<WarMapState>;
@@ -841,6 +893,8 @@ export function useWarMapStore() {
     moveRiceProject,
     assignRiceProjectToMap,
     updateWeeklyReview,
+    logWeeklyReview,
+    deleteWeeklyReview,
     replaceWarMapState,
     resetWarMapMockData,
   };

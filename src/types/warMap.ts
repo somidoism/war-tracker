@@ -42,6 +42,8 @@ export interface WeeklyReview {
   movedNeedle: string;
   wastedTime: string;
   topPriorities: string;
+  logged?: boolean;
+  loggedAt?: number;
   updatedAt: number;
 }
 
