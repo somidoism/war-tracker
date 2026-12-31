@@ -945,6 +945,19 @@ export function useTrackerStore() {
     }
   }, []);
 
+  const hydrateFromObject = useCallback((raw: unknown): boolean => {
+    if (!raw || typeof raw !== 'object') return false;
+    setState((prev) => {
+      const next = normalizeState(raw);
+      if (!next.todoist.token && prev.todoist.token) {
+        next.todoist.token = prev.todoist.token;
+        next.todoist.inboxProjectId = prev.todoist.inboxProjectId;
+      }
+      return next;
+    });
+    return true;
+  }, []);
+
   const resetAllData = useCallback(() => {
     setState(createDefaultState());
   }, []);
@@ -976,6 +989,7 @@ export function useTrackerStore() {
     updateSettings,
     exportData,
     importData,
+    hydrateFromObject,
     resetAllData,
   };
 }

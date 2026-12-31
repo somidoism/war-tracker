@@ -21,6 +21,7 @@ interface SettingsModalProps {
   settings: PomodoroSettings;
   todoist: TodoistConfig;
   todoistSyncing: boolean;
+  diskBackedUpAt: number | null;
   onClose: () => void;
   onUpdateSettings: (partial: Partial<PomodoroSettings>) => void;
   onUpdateTodoist: (partial: Partial<TodoistConfig>) => void;
@@ -42,6 +43,7 @@ export function SettingsModal({
   settings,
   todoist,
   todoistSyncing,
+  diskBackedUpAt,
   onClose,
   onUpdateSettings,
   onUpdateTodoist,
@@ -381,7 +383,19 @@ export function SettingsModal({
 
         {/* Backup & Reset */}
         <div className="modal-section">
-          <span className="modal-section-label">Data &amp; Backup (Tracker + War Map)</span>
+          <span className="modal-section-label">
+            <span>Data &amp; Backup (Tracker + War Map)</span>
+            {diskBackedUpAt && (
+              <span style={{ color: 'var(--peak-fg)', textTransform: 'none', letterSpacing: 0 }}>
+                Auto-saved to disk
+              </span>
+            )}
+          </span>
+          <p className="modal-help">
+            Your data automatically saves to both your browser and{' '}
+            <code>data/war-tracker-data.json</code> (with a backup copy), so it survives restarts,
+            port changes, or moving the folder.
+          </p>
           <div className="modal-btn-row">
             <button type="button" className="modal-action-btn" onClick={handleExport}>
               <Download size={14} />
@@ -405,7 +419,9 @@ export function SettingsModal({
           />
           <button type="button" className="modal-action-btn is-danger" onClick={handleReset}>
             <Trash2 size={14} />
-            <span>{confirmReset ? 'Click again to clear all data' : 'Reset All Data'}</span>
+            <span>
+              {confirmReset ? 'Click again to clear Tracker data' : 'Reset Tracker Data'}
+            </span>
           </button>
           {status && (
             <div className={`modal-status ${status.isError ? 'is-error' : ''}`}>{status.text}</div>

@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { localDiskPersistencePlugin } from './vite-local-persistence.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), localDiskPersistencePlugin()],
   server: {
     port: 4027,
     strictPort: true,
@@ -10,7 +11,7 @@ export default defineConfig({
       '/api/todoist': {
         target: 'https://api.todoist.com/api/v1',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/todoist/, ''),
+        rewrite: (p) => p.replace(/^\/api\/todoist/, ''),
       },
     },
   },
@@ -21,7 +22,7 @@ export default defineConfig({
       '/api/todoist': {
         target: 'https://api.todoist.com/api/v1',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/todoist/, ''),
+        rewrite: (p) => p.replace(/^\/api\/todoist/, ''),
       },
     },
   },

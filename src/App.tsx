@@ -10,6 +10,10 @@ import { WarMapModule } from './components/warMap/WarMapModule';
 import { useTrackerStore } from './hooks/useTrackerStore';
 import { useWarMapStore } from './hooks/useWarMapStore';
 import {
+  loadLocalDiskSnapshot,
+  saveLocalDiskSnapshot,
+} from './services/localPersistence';
+import {
   classifyMissingTodoistIds,
   closeTodoistTask,
   createInboxTask,
@@ -60,10 +64,109 @@ export function App() {
     updateSettings,
     exportData,
     importData,
+    hydrateFromObject,
     resetAllData,
   } = useTrackerStore();
 
   const warMapStore = useWarMapStore();
+
+  // Check synchronously at boot whether this browser origin already had saved data.
+  // If empty (new port, new browser, cleared cache, or copied folder to a new laptop),
+  // we automatically hydrate from `data/war-tracker-data.json` before enabling disk writes.
+  const initialHasLocalTrackerRef = useRef<boolean>(
+    typeof window !== 'undefined' && Boolean(window.localStorage.getItem('war_tracker_v2'))
+  );
+  const initialHasLocalWarMapRef = useRef<boolean>(
+    typeof window !== 'undefined' && Boolean(window.localStorage.getItem('war_map_v1'))
+  );
+  const initialLocalSavedAtRef = useRef<number>(
+    typeof window !== 'undefined'
+      ? Number(window.localStorage.getItem('war_tracker_last_saved_at') || 0)
+      : 0
+  );
+  const [diskReady, setDiskReady] = useState(false);
+  const [diskBackedUpAt, setDiskBackedUpAt] = useState<number | null>(null);
+  const latestStatesRef = useRef({ tracker: state, warMap: warMapStore.state });
+
+  useEffect(() => {
+    latestStatesRef.current = { tracker: state, warMap: warMapStore.state };
+  }, [state, warMapStore.state]);
+
+  // Step 1: Hydrate from local disk file if this browser origin is fresh/empty
+  // or if another localhost port/browser saved a newer snapshot to disk.
+  useEffect(() => {
+    let cancelled = false;
+    loadLocalDiskSnapshot()
+      .then((snapshot) => {
+        if (cancelled) return;
+        if (snapshot) {
+          const diskIsNewerThanSyncedOrigin =
+            initialLocalSavedAtRef.current > 0 &&
+            snapshot.savedAt > initialLocalSavedAtRef.current;
+          if (!initialHasLocalTrackerRef.current || diskIsNewerThanSyncedOrigin) {
+            hydrateFromObject(snapshot.tracker);
+          }
+          if (!initialHasLocalWarMapRef.current || diskIsNewerThanSyncedOrigin) {
+            warMapStore.replaceWarMapState(snapshot.warMap);
+          }
+          if (
+            !initialHasLocalTrackerRef.current ||
+            !initialHasLocalWarMapRef.current ||
+            diskIsNewerThanSyncedOrigin
+          ) {
+            try {
+              window.localStorage.setItem('war_tracker_last_saved_at', String(snapshot.savedAt));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          setDiskBackedUpAt(snapshot.savedAt);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDiskReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateFromObject, warMapStore.replaceWarMapState]);
+
+  // Step 2: Continuously mirror live Tracker + War Map state to local disk (debounced + atomic)
+  useEffect(() => {
+    if (!diskReady) return;
+    const timer = window.setTimeout(() => {
+      void saveLocalDiskSnapshot(state, warMapStore.state).then((ok) => {
+        if (ok) {
+          const now = Date.now();
+          setDiskBackedUpAt(now);
+          try {
+            window.localStorage.setItem('war_tracker_last_saved_at', String(now));
+          } catch {
+            // ignore storage errors
+          }
+        }
+      });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [diskReady, state, warMapStore.state]);
+
+  // Step 3: Flush snapshot on tab hide / window close using keepalive
+  useEffect(() => {
+    if (!diskReady) return;
+    const flush = () => {
+      const { tracker, warMap } = latestStatesRef.current;
+      void saveLocalDiskSnapshot(tracker, warMap, true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [diskReady]);
 
   const [todayKey, setTodayKey] = useState<string>(() => getActiveTodayKey());
   const [greeting, setGreeting] = useState<string>(() => getGreeting());
@@ -894,6 +997,7 @@ export function App() {
         settings={state.settings}
         todoist={state.todoist}
         todoistSyncing={todoistSyncing}
+        diskBackedUpAt={diskBackedUpAt}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onUpdateTodoist={updateTodoistConfig}
