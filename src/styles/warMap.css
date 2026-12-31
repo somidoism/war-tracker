@@ -390,8 +390,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(18px, 2.2vh, 26px) clamp(22px, 2.4vw, 30px);
-  gap: clamp(12px, 1.8vh, 18px);
+  padding: clamp(20px, 2.4vh, 28px) clamp(24px, 2.8vw, 36px);
+  gap: clamp(14px, 2vh, 22px);
   overflow-y: auto;
 }
 
@@ -407,19 +407,24 @@
 .wm-sheet-title-group {
   display: flex;
   align-items: baseline;
-  gap: 11px;
+  gap: 12px;
 }
 
 .wm-sheet-title {
   margin: 0;
-  font-size: clamp(1rem, 1.25vw, 1.12rem);
+  font-size: clamp(1.02rem, 1.25vw, 1.15rem);
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--text-primary);
 }
 
+.wm-sheet-title.wm-year-hero {
+  font-size: clamp(1.25rem, 1.55vw, 1.42rem);
+  letter-spacing: -0.035em;
+}
+
 .wm-sheet-sub {
-  font-size: 0.76rem;
+  font-size: 0.77rem;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -430,22 +435,21 @@
   color: var(--text-tertiary);
 }
 
-/* Airy 2x2 Quarter Architecture (NO nested boxes!) */
+/* Airy 2x2 Quarter Architecture — Apple macOS Year View */
 .wm-quarters-grid {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(24px, 2.6vw, 36px);
-  row-gap: clamp(16px, 2.2vh, 24px);
+  align-content: start;
+  column-gap: clamp(28px, 3vw, 44px);
+  row-gap: clamp(20px, 2.8vh, 30px);
 }
 
 .wm-quarter-block {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 0;
+  gap: 12px;
 }
 
 .wm-quarter-heading {
@@ -474,18 +478,15 @@
 }
 
 .wm-months-row {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.5vw, 20px);
+  gap: clamp(16px, 1.8vw, 24px);
 }
 
 .wm-mini-month {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-height: 0;
+  gap: 6px;
 }
 
 .wm-mini-month-btn {
@@ -495,13 +496,13 @@
   align-self: flex-start;
   border: none;
   background: transparent;
-  padding: 2px 5px;
-  margin: -2px -5px;
+  padding: 2px 6px;
+  margin: -2px -6px;
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.018em;
   transition: background 0.16s var(--ease-apple), color 0.16s var(--ease-apple);
 }
 
@@ -524,92 +525,144 @@
 .wm-mini-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
   text-align: center;
-  font-size: 0.56rem;
+  font-size: 0.58rem;
   font-weight: 600;
   color: var(--text-tertiary);
+  margin-bottom: 1px;
 }
 
+/* Zero horizontal gap so consecutive painted dates flow as ONE continuous ribbon */
 .wm-mini-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-rows: repeat(6, 28px);
+  column-gap: 0;
+  row-gap: 4px;
   touch-action: none;
 }
 
-.wm-day-cell {
+.wm-day-slot {
   position: relative;
   border: none;
-  border-radius: 6px;
-  background: var(--level-0);
-  color: var(--text-secondary);
-  font-size: 0.61rem;
-  font-weight: 550;
+  background: transparent;
   padding: 0;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition:
-    transform 0.18s var(--ease-bounce),
-    background-color 0.2s var(--ease-apple),
-    box-shadow 0.18s var(--ease-apple),
-    opacity 0.18s ease;
+  color: var(--text-secondary);
+  font-size: 0.67rem;
+  font-weight: 500;
   user-select: none;
+  outline: none;
 }
 
-.wm-day-cell:hover {
-  transform: scale(1.16);
-  z-index: 5;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+.wm-day-slot.is-pad {
+  pointer-events: none;
 }
 
-.wm-day-cell:active {
-  transform: scale(0.92);
+.wm-day-slot.is-weekend:not(.is-assigned):not(.is-today) {
+  color: var(--text-tertiary);
 }
 
-.wm-day-cell.is-assigned {
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+.wm-day-slot.is-past:not(.is-assigned):not(.is-today) {
+  opacity: 0.58;
 }
 
-.wm-day-cell.is-just-painted {
+.wm-day-pill {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  transition:
+    background-color 0.2s var(--ease-apple),
+    color 0.18s var(--ease-apple),
+    transform 0.18s var(--ease-bounce);
+}
+
+/* Unassigned hover: quiet Apple circular halo */
+.wm-day-slot:not(.is-assigned):not(.is-today):hover .wm-day-pill {
+  width: 24px;
+  border-radius: 999px;
+  background: var(--tray-bg);
+  color: var(--text-primary);
+  transform: scale(1.08);
+}
+
+/* Assigned continuous translucent liquid-glass range ribbon */
+.wm-day-slot.is-assigned .wm-day-pill {
+  background: color-mix(in srgb, var(--pill-color) 18%, transparent);
+  color: color-mix(in srgb, var(--pill-color) 70%, #000000);
+  font-weight: 650;
+}
+
+[data-theme='dark'] .wm-day-slot.is-assigned .wm-day-pill {
+  background: color-mix(in srgb, var(--pill-color) 28%, transparent);
+  color: color-mix(in srgb, var(--pill-color) 52%, #ffffff);
+}
+
+.wm-day-slot.is-assigned.is-range-start .wm-day-pill {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+  margin-left: 2px;
+}
+
+.wm-day-slot.is-assigned.is-range-end .wm-day-pill {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  margin-right: 2px;
+}
+
+.wm-day-slot.is-assigned:hover .wm-day-pill {
+  background: color-mix(in srgb, var(--pill-color) 28%, transparent);
+}
+
+[data-theme='dark'] .wm-day-slot.is-assigned:hover .wm-day-pill {
+  background: color-mix(in srgb, var(--pill-color) 40%, transparent);
+}
+
+/* Tactile paint spring pop */
+.wm-day-slot.is-just-painted .wm-day-pill {
   animation: wm-pop 0.28s var(--ease-bounce);
 }
 
-.wm-day-cell.is-today {
+/* Signature crisp Apple circular Today badge */
+.wm-day-slot.is-today .wm-day-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
   background: var(--primary-bg);
   color: var(--primary-fg);
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
-.wm-day-cell.is-today.is-assigned {
-  color: #ffffff;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 1.5px var(--text-primary);
-}
-
-.wm-day-cell.is-past:not(.is-assigned):not(.is-today) {
-  opacity: 0.56;
-}
-
-.wm-day-cell.is-pad {
-  background: transparent;
-  pointer-events: none;
+.wm-day-num {
+  position: relative;
+  z-index: 1;
+  line-height: 1;
 }
 
 .wm-day-dot {
   position: absolute;
-  bottom: 2px;
-  width: 2.5px;
-  height: 2.5px;
+  bottom: 1.5px;
+  width: 3px;
+  height: 3px;
   border-radius: 999px;
   background: currentColor;
-  opacity: 0.85;
+  opacity: 0.72;
+}
+
+.wm-day-slot.is-today .wm-day-dot {
+  bottom: -2px;
+  background: var(--text-primary);
 }
 
 /* ---------- Unified Monthly Liquid Glass Sheet ---------- */
