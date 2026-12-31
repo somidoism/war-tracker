@@ -70,6 +70,15 @@ A minimalist, single-page desktop consistency tracker designed in **Figma** with
 
 ## Local Development
 
+### Quick Launch (Windows)
+
+Double-click **`run.bat`** in the project folder to start War Tracker and open **http://localhost:4027** automatically.
+
+- Uses dedicated port **`4027`** (`strictPort: true`) so it never collides with other apps on `localhost:5173` and keeps your `localStorage` data anchored to one consistent URL.
+- If War Tracker is already running, double-clicking `run.bat` simply focuses/opens a new browser tab instead of starting a duplicate server.
+
+### Manual Commands
+
 ```bash
 npm install
 npm run dev
